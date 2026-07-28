@@ -138,6 +138,14 @@ const { buildServer } = require("../src/server");
   });
   assert.equal(login.statusCode, 200, login.body);
 
+  process.env.ADMIN_SETUP_REQUIRED = "true";
+  const loginWithStaleSetupFlag = await app.inject({
+    method: "POST",
+    url: "/api/auth/login",
+    payload: { email: "owner@example.com", password: "StrongPassword1!" }
+  });
+  assert.equal(loginWithStaleSetupFlag.statusCode, 200, loginWithStaleSetupFlag.body);
+
   await app.close();
   fs.rmSync(tempDir, { recursive: true, force: true });
   console.log("setup-api: OK");

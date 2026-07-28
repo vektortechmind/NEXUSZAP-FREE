@@ -152,6 +152,7 @@ export function isSetupTokenValid(token: string | undefined): boolean {
 }
 
 export function isAdminSetupRequired(): boolean {
+  if (isSetupCompleted()) return false;
   const explicit = readEnvValue("ADMIN_SETUP_REQUIRED") ?? process.env.ADMIN_SETUP_REQUIRED;
   if (explicit !== undefined) return explicit !== "false";
   return (readEnvValue("ADMIN_EMAIL") ?? process.env.ADMIN_EMAIL) === DEFAULT_ADMIN_EMAIL;

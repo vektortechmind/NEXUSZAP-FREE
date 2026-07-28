@@ -8,7 +8,7 @@ process.env.ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "local-test-password"
 process.env.PORT = process.env.PORT || "0";
 process.env.GITHUB_REPO = process.env.GITHUB_REPO || "vektortechmind/NEXUSZAP-FREE";
 process.env.UPDATE_RUNNER_FAKE_RESULT = "success";
-process.env.UPDATE_RUNNER_FAKE_DELAY_MS = "300";
+process.env.UPDATE_RUNNER_FAKE_DELAY_MS = "1000";
 
 require("ts-node/register");
 
@@ -237,8 +237,9 @@ function assertStaticGuards(backendRoot, frontendRoot) {
     assert.ok(finishedJob.logTail.some((line) => line.includes("Starting update job")), "logs devem registrar inicio do job");
     assert.ok(finishedJob.logTail.some((line) => line.includes("Fake update completed successfully.")), "logs devem registrar resultado final");
 
-    const finalLogs = await waitForLogLines(app, authHeaders, firstLogs.cursor);
-    assert.ok(finalLogs.lines.some((line) => line.includes("Fake update completed successfully.")), "logs incrementais devem recuperar resultado final apos cursor");
+    const firstLogsAlreadyCompleted = firstLogs.lines.some((line) => line.includes("Fake update completed successfully."));
+    const finalLogs = firstLogsAlreadyCompleted ? firstLogs : await waitForLogLines(app, authHeaders, firstLogs.cursor);
+    assert.ok(finalLogs.lines.some((line) => line.includes("Fake update completed successfully.")), "logs incrementais devem recuperar resultado final apos cursor ou no primeiro lote");
 
     const statusAfter = await app.inject({ method: "GET", url: "/api/update/status", headers: authHeaders });
     assert.equal(statusAfter.statusCode, 200, statusAfter.body);

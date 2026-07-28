@@ -1,4 +1,4 @@
-import { openSync, closeSync, existsSync, mkdirSync, readFileSync, readSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { openSync, closeSync, existsSync, mkdirSync, readFileSync, readSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { prisma } from "../database/prisma";
@@ -90,7 +90,9 @@ function resolveUpdateWorkspaceDir() {
 
 function writeStoredJob(job: StoredUpdateJob) {
   ensureUpdateStorage();
-  writeFileSync(UPDATE_JOB_FILE, JSON.stringify(job, null, 2));
+  const tempFile = `${UPDATE_JOB_FILE}.${process.pid}.${Date.now()}.tmp`;
+  writeFileSync(tempFile, JSON.stringify(job, null, 2));
+  renameSync(tempFile, UPDATE_JOB_FILE);
 }
 
 function dockerInspectHealth(containerName: string): "healthy" | "running" | "unhealthy" | "missing" | "unknown" {
@@ -513,14 +515,7 @@ export async function startUpdateJob() {
     });
     child.unref();
 
-    const persisted: StoredUpdateJob = {
-      ...job,
-      pid: child.pid ?? null,
-      summary: child.pid ? `Worker de update iniciado (pid ${child.pid}).` : "Worker de update iniciado.",
-    };
-    writeStoredJob(persisted);
-
-    return toJobView(persisted);
+    return toJobView(job);
   } finally {
     if (lockFd !== null) {
       releaseUpdateLock(lockFd);
