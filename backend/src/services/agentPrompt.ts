@@ -1,4 +1,4 @@
-import { loadRuntimeConfigSource, resolveSystemPrompt, resolveTelegramSystemPrompt } from "./runtimeConfig.service";
+import { loadRuntimeConfigSource, resolveSystemPrompt, resolveTelegramSystemPrompt } from "./runtime-ai/runtimeConfig.service";
 
 const DEFAULT_BEHAVIORAL = "";
 

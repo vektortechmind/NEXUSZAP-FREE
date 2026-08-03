@@ -13,9 +13,9 @@ process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || Buffer.alloc(32, 7).t
 require("ts-node/register");
 
 const prismaModulePath = require.resolve("../src/database/prisma.ts");
-const instanceServiceModulePath = require.resolve("../src/services/instance.service.ts");
+const instanceServiceModulePath = require.resolve("../src/services/instances/instance.service.ts");
 const providerSelectorModulePath = require.resolve("../src/ai/providerSelector.ts");
-const runtimeConfigModulePath = require.resolve("../src/services/runtimeConfig.service.ts");
+const runtimeConfigModulePath = require.resolve("../src/services/runtime-ai/runtimeConfig.service.ts");
 const agentPromptModulePath = require.resolve("../src/services/agentPrompt.ts");
 
 delete require.cache[providerSelectorModulePath];
@@ -205,4 +205,3 @@ const { getResolvedAgentPrompt, getResolvedTelegramPrompt } = require(agentPromp
   console.error("provider-fallback-api:", error.message || error);
   process.exit(1);
 });
-

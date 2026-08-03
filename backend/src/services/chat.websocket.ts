@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { Server as SocketServer, type Namespace } from "socket.io";
 import { prisma } from "../database/prisma";
 import { chatRealtime } from "./chat.realtime";
+import { isCorsOriginAllowedForHeaders } from "../security/middlewares";
 
 export const CHAT_SOCKET_PATH = "/ws/chat";
 export const CHAT_SOCKET_NAMESPACE = "/chat";
@@ -14,6 +15,8 @@ type JwtPayloadWithInstances = {
 
 type ChatSocketServerDeps = {
   instanceResolver?: (payload: JwtPayloadWithInstances) => Promise<string[]>;
+  allowedOrigins?: Set<string>;
+  environment?: "development" | "test" | "production";
 };
 
 function normalizeBearerToken(value: unknown): string | null {
@@ -57,6 +60,8 @@ async function defaultInstanceResolver(payload: JwtPayloadWithInstances): Promis
 
 export function createChatSocketServer(fastify: FastifyInstance, deps: ChatSocketServerDeps = {}) {
   const instanceResolver = deps.instanceResolver ?? defaultInstanceResolver;
+  const environment = deps.environment ?? "development";
+  const allowedOrigins = deps.allowedOrigins ?? new Set<string>();
   const io = new SocketServer(fastify.server, {
     path: CHAT_SOCKET_PATH,
     connectionStateRecovery: {
@@ -64,8 +69,21 @@ export function createChatSocketServer(fastify: FastifyInstance, deps: ChatSocke
       skipMiddlewares: false,
     },
     cors: {
-      origin: true,
+      origin: (origin, callback) => {
+        let headers: { origin?: string; host?: string } = {};
+        if (origin) {
+          try {
+            headers = { origin, host: new URL(origin).host };
+          } catch {
+            return callback(null, false);
+          }
+        }
+        callback(null, isCorsOriginAllowedForHeaders(headers, allowedOrigins, environment));
+      },
       credentials: true,
+    },
+    allowRequest: (request, callback) => {
+      return callback(null, isCorsOriginAllowedForHeaders(request.headers, allowedOrigins, environment));
     },
   });
   const chatNamespace: Namespace = io.of(CHAT_SOCKET_NAMESPACE);

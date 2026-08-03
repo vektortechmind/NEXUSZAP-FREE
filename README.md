@@ -28,7 +28,7 @@ NexusZAP e uma plataforma gratuita para automacao de atendimento no WhatsApp e T
 - Endpoint publico para receber eventos externos e disparar mensagens.
 - Templates prontos para pedidos, pagamentos, acesso, assinaturas e recuperacao.
 - Auditoria de eventos recebidos, envios, falhas, retries e provider.
-- Instalacao e atualizacao por scripts em VPS Debian/Ubuntu com Docker.
+- Instalacao com Docker e atualizacao manual orientada para VPS Debian/Ubuntu.
 
 ## Requisitos
 
@@ -205,15 +205,20 @@ Sistemas externos podem enviar `payload.message.body` para personalizar o texto 
 
 ## Atualizacao
 
-Dentro da pasta do projeto na VPS:
+O painel em `Configuracoes -> Atualizacoes` apenas compara a versao instalada com a publicada. Ele nao executa Git, Docker ou comandos remotos na sua VPS.
+
+Antes de atualizar, faca backup do banco e dos arquivos de configuracao. Depois, dentro da pasta do projeto na VPS, execute:
 
 ```bash
-./update.sh
+cd /caminho/do/NEXUSZAP-FREE
+git pull --ff-only
+docker compose up -d --build
+docker compose ps
 ```
 
-O update busca o repositorio oficial, aplica mudancas com Git, reinstala dependencias quando necessario, executa build e recria os containers afetados.
+Se `git pull --ff-only` informar alteracoes locais, revise-as antes de continuar; nao use `git reset --hard` para atualizar uma VPS com configuracoes personalizadas.
 
-Tambem e possivel usar o painel quando a instalacao estiver preparada para atualizacao controlada.
+Para acompanhar a inicializacao, use `docker compose logs -f backend frontend`. Caso exista uma migracao pendente, siga as instrucoes exibidas pelo backend antes de considerar a atualizacao concluida.
 
 ## Docker
 

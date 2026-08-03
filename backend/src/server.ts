@@ -122,7 +122,7 @@ export async function buildServer() {
   await fastify.register(scheduledDispatchTemplateRoutes, { prefix: "/api/scheduled-dispatch-templates" });
   await fastify.register(scheduledDispatchRoutes, { prefix: "/api/scheduled-dispatches" });
 
-  const chatSocketServer = createChatSocketServer(fastify);
+  const chatSocketServer = createChatSocketServer(fastify, { allowedOrigins, environment: env.NODE_ENV });
   const chatMediaCleanupTimer = startChatMediaCleanupJob();
   scheduledDispatchWorker.start();
   webhookDispatchWorker.start();

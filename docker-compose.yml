@@ -22,10 +22,8 @@ services:
     env_file:
       - ./backend/.env
     volumes:
-      - ./backend/.env:/app/.env
+      - ./backend/.env:/app/.env:ro
       - chat_media:/app/storage/chat-media
-      - ./:/workspace
-      - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
       postgres:
         condition: service_healthy
@@ -34,13 +32,7 @@ services:
       DATABASE_URL: postgresql://nexus:nexus_secret@postgres:5432/nexus_chatbot_db?schema=public
       PORT: 3000
       GITHUB_REPO: vektortechmind/NEXUSZAP-FREE
-      COMPOSE_PROJECT_NAME: nexuszap-free
-      UPDATE_SCRIPT_PATH: /workspace/update.sh
-      UPDATE_STORAGE_DIR: /workspace/updates
-      UPDATE_WORKSPACE_DIR: /workspace
       CHAT_MEDIA_STORAGE_ROOT: /app/storage/chat-media
-    ports:
-      - "3001:3000"
     expose:
       - "3000"
     healthcheck:

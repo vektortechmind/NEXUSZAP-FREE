@@ -62,14 +62,15 @@ function waitForNoEvent(socket, event, timeoutMs = 250) {
   });
 }
 
-function connectClient(baseUrl, token) {
+function connectClient(baseUrl, token, options = {}) {
   return createClient(`${baseUrl}${CHAT_SOCKET_NAMESPACE}`, {
     path: CHAT_SOCKET_PATH,
     auth: { token },
-    transports: ["websocket"],
+    transports: options.transports ?? ["websocket"],
     reconnection: false,
     timeout: 1000,
     forceNew: true,
+    extraHeaders: options.origin ? { origin: options.origin } : undefined,
   });
 }
 
@@ -84,11 +85,13 @@ function connectClientWithCookie(baseUrl, token) {
   });
 }
 
-async function createHarness() {
+async function createHarness(options = {}) {
   const app = Fastify({ logger: false });
   await app.register(jwt, { secret: process.env.JWT_SECRET });
   const socketServer = createChatSocketServer(app, {
     instanceResolver: async (payload) => Array.isArray(payload.instances) ? payload.instances : [],
+    allowedOrigins: options.allowedOrigins,
+    environment: options.environment,
   });
   await app.listen({ port: 0, host: "127.0.0.1" });
   const address = app.server.address();
@@ -194,6 +197,31 @@ async function createHarness() {
   socketA.close();
   socketB.close();
   await harness.close();
+
+  const productionHarness = await createHarness({
+    environment: "production",
+    allowedOrigins: new Set(["https://panel.example.com"]),
+  });
+  const sockets = [];
+  try {
+    const productionToken = productionHarness.tokenFor(["instance-a"]);
+    for (const origin of ["https://external.example.com", "null", "file:///tmp/app"]) {
+      const socket = connectClient(productionHarness.baseUrl, productionToken, { origin });
+      sockets.push(socket);
+      assert.ok(await waitFor(socket, "connect_error"), `${origin} deve ser rejeitada antes do namespace`);
+    }
+
+    const missingOriginSocket = connectClient(productionHarness.baseUrl, productionToken, { transports: ["polling"] });
+    sockets.push(missingOriginSocket);
+    await waitFor(missingOriginSocket, "connect");
+
+    const allowedOriginSocket = connectClient(productionHarness.baseUrl, productionToken, { origin: "https://panel.example.com" });
+    sockets.push(allowedOriginSocket);
+    await waitFor(allowedOriginSocket, "connect");
+  } finally {
+    for (const socket of sockets) socket.close();
+    await productionHarness.close();
+  }
 
   console.log("chat-websocket-api: OK");
 })().catch((error) => {

@@ -14,7 +14,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { buildServer } = require("../src/server");
-const { buildAllowedOrigins, createOriginGuard } = require("../src/security/middlewares");
+const { buildAllowedOrigins, createOriginGuard, isCorsOriginAllowedForHeaders } = require("../src/security/middlewares");
 
 const originalAdminPassword = process.env.ADMIN_PASSWORD;
 const tempEnvDir = fs.mkdtempSync(path.join(os.tmpdir(), "nexuszap-security-"));
@@ -218,6 +218,18 @@ async function login(app, email = process.env.ADMIN_EMAIL, password = process.en
       403,
       "login tambem deve rejeitar origem ausente em producao"
     );
+    for (const invalidOrigin of ["null", "notaurl", "file:///tmp/app", "ftp://example.com"]) {
+      assert.equal(
+        await runOriginGuard("/api/agent/start", { origin: invalidOrigin, host: "api.example.com" }),
+        403,
+        `origem invalida ${invalidOrigin} deve ser rejeitada`
+      );
+      assert.equal(
+        isCorsOriginAllowedForHeaders({ origin: invalidOrigin }, buildAllowedOrigins([], "test"), "test"),
+        false,
+        `CORS deve rejeitar ${invalidOrigin} tambem fora de producao`
+      );
+    }
 
     console.log("security-api: OK");
   } finally {

@@ -1,5 +1,6 @@
 import { randomBytes, timingSafeEqual } from "crypto";
 import { FastifyReply, FastifyRequest } from "fastify";
+import type { IncomingHttpHeaders } from "node:http";
 
 const CSRF_COOKIE_NAME = "csrfToken";
 const CSRF_HEADER_NAME = "x-csrf-token";
@@ -61,11 +62,11 @@ function hostnameFromHost(host: string | undefined): string | null {
   }
 }
 
-function originHostMatchesRequest(request: FastifyRequest, requestOrigin: string): boolean {
+function originHostMatchesHeaders(headers: IncomingHttpHeaders, requestOrigin: string): boolean {
   try {
     const originHostname = new URL(requestOrigin).hostname;
-    const hostHostname = hostnameFromHost(getHeaderValue(request.headers.host));
-    const forwardedHostHostname = hostnameFromHost(getHeaderValue(request.headers["x-forwarded-host"]));
+    const hostHostname = hostnameFromHost(getHeaderValue(headers.host));
+    const forwardedHostHostname = hostnameFromHost(getHeaderValue(headers["x-forwarded-host"]));
     return Boolean(originHostname && (originHostname === hostHostname || originHostname === forwardedHostHostname));
   } catch {
     return false;
@@ -76,7 +77,9 @@ function headerOrigin(headerValue: string | string[] | undefined): string | null
   const raw = getHeaderValue(headerValue);
   if (!raw) return null;
   try {
-    return new URL(raw).origin;
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    return parsed.origin === "null" ? null : parsed.origin;
   } catch {
     return null;
   }
@@ -100,6 +103,9 @@ export function createOriginGuard(
 
     const origin = headerOrigin(request.headers.origin);
     const refererOrigin = headerOrigin(request.headers.referer);
+    if ((request.headers.origin !== undefined && !origin) || (request.headers.referer !== undefined && !refererOrigin)) {
+      return reply.status(403).send({ error: "Origem da requisição ausente ou inválida" });
+    }
     const requestOrigin = origin ?? refererOrigin;
 
     if (!requestOrigin) {
@@ -110,7 +116,7 @@ export function createOriginGuard(
     }
 
     const sameOrigin = sameOriginFromRequest(request);
-    if (allowedOrigins.has(requestOrigin) || requestOrigin === sameOrigin || originHostMatchesRequest(request, requestOrigin)) return;
+    if (allowedOrigins.has(requestOrigin) || requestOrigin === sameOrigin || originHostMatchesHeaders(request.headers, requestOrigin)) return;
 
     return reply.status(403).send({ error: "Origem da requisição não permitida" });
   };
@@ -121,12 +127,26 @@ export function isCorsOriginAllowedForRequest(
   allowedOrigins: Set<string>,
   env: "development" | "test" | "production"
 ): boolean {
-  const origin = headerOrigin(request.headers.origin);
-  if (!origin) return true;
-  if (allowedOrigins.has(origin) || originHostMatchesRequest(request, origin)) return true;
+  return isCorsOriginAllowedForHeaders(request.headers, allowedOrigins, env);
+}
+
+/** Shared browser-origin policy for Fastify and the Socket.IO handshake. */
+export function isCorsOriginAllowedForHeaders(
+  headers: IncomingHttpHeaders,
+  allowedOrigins: Set<string>,
+  env: "development" | "test" | "production"
+): boolean {
+  if (headers.origin === undefined) return true;
+  const origin = headerOrigin(headers.origin);
+  if (!origin) return false;
+  if (allowedOrigins.has(origin) || originHostMatchesHeaders(headers, origin)) return true;
   if (env !== "production") {
-    const hostname = new URL(origin).hostname;
-    return hostname === "localhost" || hostname === "127.0.0.1";
+    try {
+      const hostname = new URL(origin).hostname;
+      return hostname === "localhost" || hostname === "127.0.0.1";
+    } catch {
+      return false;
+    }
   }
   return false;
 }
@@ -140,7 +160,7 @@ export async function verifyCsrf(request: FastifyRequest, reply: FastifyReply) {
 export async function verifyCsrfStrict(request: FastifyRequest, reply: FastifyReply) {
   if (!isMutatingRequest(request)) return;
 
-  const csrfCookie = request.cookies?.[CSRF_COOKIE_NAME];
+  const csrfCookie = (request as FastifyRequest & { cookies?: Record<string, string> }).cookies?.[CSRF_COOKIE_NAME];
   const csrfHeader = getHeaderValue(request.headers[CSRF_HEADER_NAME]);
 
   if (!csrfCookie || !csrfHeader || !safeEqual(csrfCookie, csrfHeader)) {
@@ -150,7 +170,7 @@ export async function verifyCsrfStrict(request: FastifyRequest, reply: FastifyRe
 
 export async function verifyJwt(request: FastifyRequest, reply: FastifyReply) {
   try {
-    await request.jwtVerify({ onlyCookie: true });
+    await (request as FastifyRequest & { jwtVerify: (options: { onlyCookie: boolean }) => Promise<void> }).jwtVerify({ onlyCookie: true });
   } catch (err) {
     return reply.status(401).send({ error: "Sessão inválida ou não autorizada" });
   }

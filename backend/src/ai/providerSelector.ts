@@ -6,7 +6,7 @@ import {
   resolveOpenAiModel,
   resolveOpenRouterModel,
   resolveRawSecrets,
-} from "../services/runtimeConfig.service";
+} from "../services/runtime-ai/runtimeConfig.service";
 import { safeErrorMessage, safeLogError } from "../utils/redaction";
 import { geminiChat } from "./gemini";
 import { groqChat, groqWhisper } from "./groq";

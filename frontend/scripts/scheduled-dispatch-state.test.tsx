@@ -27,6 +27,21 @@ import {
   type ScheduledDispatchGroup,
   type ScheduledDispatchTemplate,
 } from "../src/features/scheduled-dispatch/state.ts";
+import {
+  buildScheduledDispatchCampaignSummaries,
+  HISTORY_PAGE_SIZE,
+  sortScheduledDispatchHistory,
+} from "../src/features/scheduled-dispatch/history.ts";
+import {
+  formatScheduledDispatchDateTime,
+  pruneScheduledDispatchSelectedGroupJids,
+  resolveScheduledDispatchUploadContentType,
+  SCHEDULED_DISPATCH_CONTENT_TYPE_LABELS,
+  SCHEDULED_DISPATCH_DELIVERY_MODE_LABELS,
+  SCHEDULED_DISPATCH_HISTORY_CONTENT_TYPE_LABELS,
+  SCHEDULED_DISPATCH_STATUS_TONE_CLASS_NAMES,
+} from "../src/features/scheduled-dispatch/presentation.ts";
+import { resolveScheduledDispatchSubmitError } from "../src/features/scheduled-dispatch/submission.ts";
 
 const groups: ScheduledDispatchGroup[] = [
   {
@@ -177,7 +192,8 @@ test("global scheduled dispatch templates apply only content fields", () => {
   assert.equal(next.contentType, "image");
   assert.equal(next.body, "Legenda global");
   assert.equal(next.mediaUrl, "/api/scheduled-dispatch-templates/media/media-a/banner.png");
-  assert.deepEqual(next.buttons, [{ text: "Abrir", url: "https://example.com" }]);
+  assert.equal(next.buttons[0].clientId?.startsWith("scheduled-dispatch-button-"), true);
+  assert.deepEqual(next.buttons.map(({ text, url }) => ({ text, url })), [{ text: "Abrir", url: "https://example.com" }]);
   assert.equal(isTemplateMediaUrl(next.mediaUrl), true);
   assert.equal(isSafeMediaUrl(next.mediaUrl), true);
 });
@@ -378,12 +394,24 @@ test("composer validation supports multi-number, local media upload, and immedia
 
 test("scheduled dispatch page keeps multi-target composer, group selection, and upload flow", () => {
   const source = fs.readFileSync(path.resolve(import.meta.dirname, "../src/pages/ScheduledDispatchPage.tsx"), "utf8");
-  assert.match(source, /api\.get<GroupListResponse>\("\/scheduled-dispatches\/groups", \{ params: \{ instanceId: draft\.instanceId \} \}\)/);
+  assert.match(source, /useScheduledDispatchGroups/);
+  const groupsHookSource = fs.readFileSync(path.resolve(import.meta.dirname, "../src/features/scheduled-dispatch/useScheduledDispatchGroups.ts"), "utf8");
+  assert.match(groupsHookSource, /api\.get<GroupListResponse>\("\/scheduled-dispatches\/groups", \{ params: \{ instanceId \} \}\)/);
   assert.match(source, /api\.post<GroupSyncResponse>\("\/scheduled-dispatches\/groups\/sync", \{ instanceId: draft\.instanceId \}\)/);
   assert.match(source, /api\.post<UploadMediaResponse>\("\/scheduled-dispatches\/media", form\)/);
-  assert.match(source, /instance\.status === "CONNECTED"/);
-  assert.match(source, /Conecte uma instancia WhatsApp antes de criar disparos\./);
-  assert.match(source, /api\.get<TemplateListResponse>\("\/scheduled-dispatch-templates"\)/);
+  const destinationSource = fs.readFileSync(path.resolve(import.meta.dirname, "../src/features/scheduled-dispatch/ScheduledDispatchDestination.tsx"), "utf8");
+  const templatesSource = fs.readFileSync(path.resolve(import.meta.dirname, "../src/features/scheduled-dispatch/ScheduledDispatchTemplates.tsx"), "utf8");
+  const mediaSource = fs.readFileSync(path.resolve(import.meta.dirname, "../src/features/scheduled-dispatch/ScheduledDispatchMedia.tsx"), "utf8");
+  const buttonsSource = fs.readFileSync(path.resolve(import.meta.dirname, "../src/features/scheduled-dispatch/ScheduledDispatchButtons.tsx"), "utf8");
+  const rhythmSource = fs.readFileSync(path.resolve(import.meta.dirname, "../src/features/scheduled-dispatch/ScheduledDispatchRhythm.tsx"), "utf8");
+  const summarySource = fs.readFileSync(path.resolve(import.meta.dirname, "../src/features/scheduled-dispatch/ScheduledDispatchSummary.tsx"), "utf8");
+  assert.match(source, /useScheduledDispatchInstances/);
+  const instancesHookSource = fs.readFileSync(path.resolve(import.meta.dirname, "../src/features/scheduled-dispatch/useScheduledDispatchInstances.ts"), "utf8");
+  assert.match(instancesHookSource, /instance\.status === "CONNECTED"/);
+  assert.match(destinationSource, /Conecte uma instancia WhatsApp antes de criar disparos\./);
+  assert.match(source, /useScheduledDispatchTemplates/);
+  const templatesHookSource = fs.readFileSync(path.resolve(import.meta.dirname, "../src/features/scheduled-dispatch/useScheduledDispatchTemplates.ts"), "utf8");
+  assert.match(templatesHookSource, /api\.get<TemplateListResponse>\("\/scheduled-dispatch-templates"/);
   assert.doesNotMatch(source, /api\.post<UploadMediaResponse>\("\/scheduled-dispatch-templates\/media", form\)/);
   assert.match(source, /api\.post<TemplateMutationResponse>\("\/scheduled-dispatch-templates", payload\)/);
   assert.match(source, /api\.patch<TemplateMutationResponse>\(`\/scheduled-dispatch-templates\/\$\{selectedTemplateId\}`, payload\)/);
@@ -403,51 +431,63 @@ test("scheduled dispatch page keeps multi-target composer, group selection, and 
   assert.match(source, /resolveScheduledDispatchSubmitError\(err\)/);
   assert.match(source, /Disparo salvo, mas nao foi possivel atualizar o historico agora\./);
   assert.match(source, /try \{\s*await loadHistory\(draft\.instanceId\);\s*\} catch \(historyError\)/s);
-  assert.match(source, /type="checkbox"/);
-  assert.match(source, /setActiveView\("composer"\)/);
-  assert.match(source, /setActiveView\("history"\)/);
-  assert.match(source, /Envios/);
-  assert.match(source, /max-h-64 overflow-y-auto/);
-  assert.match(source, /HISTORY_PAGE_SIZE = 100/);
-  assert.match(source, /Pagina \{currentHistoryPage\} de \{historyTotalPages\}/);
-  assert.match(source, /Ritmo de envio/);
-  assert.match(source, /Templates globais/);
-  assert.match(source, /Aplicar template/);
-  assert.match(source, /Salvar como template/);
-  assert.match(source, /Salvar como template guarda o conteudo atual do disparo, incluindo mensagem, midia e botoes\./);
+  assert.match(destinationSource, /type="checkbox"/);
+  assert.match(source, /<ScheduledDispatchViewTabs/);
+  const viewTabsSource = fs.readFileSync(path.resolve(import.meta.dirname, "../src/features/scheduled-dispatch/ScheduledDispatchViewTabs.tsx"), "utf8");
+  assert.match(viewTabsSource, /onChange\("composer"\)/);
+  assert.match(viewTabsSource, /onChange\("history"\)/);
+  assert.match(viewTabsSource, /Envios/);
+  assert.match(destinationSource, /max-h-64 overflow-y-auto/);
+  assert.match(source, /from "\.\.\/features\/scheduled-dispatch\/history"/);
+  assert.match(source, /<ScheduledDispatchHistoryPagination/);
+  const paginationSource = fs.readFileSync(path.resolve(import.meta.dirname, "../src/features/scheduled-dispatch/ScheduledDispatchHistoryPagination.tsx"), "utf8");
+  assert.match(paginationSource, /Pagina \{currentPage\} de \{totalPages\}/);
+  assert.match(rhythmSource, /Ritmo de envio/);
+  assert.match(templatesSource, /Templates globais/);
+  assert.match(templatesSource, /Aplicar template/);
+  assert.match(templatesSource, /Salvar como template/);
+  assert.match(templatesSource, /Salvar como template guarda o conteudo atual do disparo, incluindo mensagem, midia e botoes\./);
   assert.doesNotMatch(source, /Midia de template/);
-  assert.match(source, /Delay aleatorio de numero \(s\)/);
-  assert.match(source, /Delay aleatorio ate numero \(s\)/);
-  assert.match(source, /Delay aleatorio de grupo \(s\)/);
-  assert.match(source, /Delay aleatorio ate grupo \(s\)/);
-  assert.match(source, /Pausar a cada/);
-  assert.match(source, /Pausar por \(s\)/);
-  assert.match(source, /Termino estimado/);
-  assert.match(source, /buildCampaignSummaries/);
+  assert.match(rhythmSource, /Delay aleatorio de numero \(s\)/);
+  assert.match(rhythmSource, /Delay aleatorio ate numero \(s\)/);
+  assert.match(rhythmSource, /Delay aleatorio de grupo \(s\)/);
+  assert.match(rhythmSource, /Delay aleatorio ate grupo \(s\)/);
+  assert.match(rhythmSource, /Pausar a cada/);
+  assert.match(rhythmSource, /Pausar por \(s\)/);
+  assert.match(rhythmSource, /Termino estimado/);
+  assert.match(source, /buildScheduledDispatchCampaignSummaries/);
   assert.match(source, /api\.post<CancelCampaignResponse>\(`\/scheduled-dispatches\/campaigns\/\$\{summary\.campaignId\}\/cancel`\)/);
   assert.match(source, /Cancelar todos os disparos pendentes desta campanha\?/);
-  assert.match(source, /Cancelar campanha/);
-  assert.match(source, /Campanha \{dispatch\.campaignId\.slice\(0, 8\)\}/);
-  assert.match(source, /Midia da mensagem/);
-  assert.match(source, /Ao salvar como template, esta midia vai junto\./);
-  assert.match(source, /accept="image\/\*,video\/\*"/);
-  assert.match(source, /Adicionar midia/);
-  assert.match(source, /Remover midia/);
-  assert.match(source, /Botoes URL/);
-  assert.match(source, /Sem botoes\./);
-  assert.match(source, /Criar envio imediato/);
-  assert.match(source, /Salvar disparo agendado/);
-  assert.match(source, /Historico operacional/);
+  assert.match(source, /<ScheduledDispatchCampaignSummaries/);
+  const campaignSummariesSource = fs.readFileSync(path.resolve(import.meta.dirname, "../src/features/scheduled-dispatch/ScheduledDispatchCampaignSummaries.tsx"), "utf8");
+  const historyListSource = fs.readFileSync(path.resolve(import.meta.dirname, "../src/features/scheduled-dispatch/ScheduledDispatchHistoryList.tsx"), "utf8");
+  assert.match(campaignSummariesSource, /Cancelar campanha/);
+  assert.match(historyListSource, /Campanha \{dispatch\.campaignId\.slice\(0, 8\)\}/);
+  assert.match(mediaSource, /Midia da mensagem/);
+  assert.match(mediaSource, /Ao salvar como template, esta midia vai junto\./);
+  assert.match(mediaSource, /accept="image\/\*,video\/\*"/);
+  assert.match(mediaSource, /Adicionar midia/);
+  assert.match(mediaSource, /Remover midia/);
+  assert.match(buttonsSource, /Botoes URL/);
+  assert.match(buttonsSource, /Sem botoes\./);
+  assert.match(summarySource, /Criar envio imediato/);
+  assert.match(summarySource, /Salvar disparo agendado/);
+  assert.match(source, /<ScheduledDispatchHistoryHeader/);
+  const historyHeaderSource = fs.readFileSync(path.resolve(import.meta.dirname, "../src/features/scheduled-dispatch/ScheduledDispatchHistoryHeader.tsx"), "utf8");
+  assert.match(historyHeaderSource, /Historico operacional/);
   assert.doesNotMatch(source, /\{dispatch\.body\}/);
   assert.doesNotMatch(source, /\$\{dispatch\.id\}-button-\$\{index\}/);
-  assert.match(source, /Cancelar job/);
-  assert.match(source, /Limpar historico/);
-  assert.match(source, /video src=\{draft\.mediaUrl\} className=.*controls/s);
+  assert.match(source, /<ScheduledDispatchHistoryList/);
+  assert.match(historyListSource, /Cancelar job/);
+  assert.match(historyHeaderSource, /Limpar historico/);
+  assert.match(mediaSource, /video src=\{draft\.mediaUrl\} className=.*controls/s);
   assert.doesNotMatch(source, /eventSlug|renderContext|variaveis automaticas/i);
 });
 
 test("empty scheduled dispatch button factory starts blank", () => {
-  assert.deepEqual(createEmptyScheduledDispatchButton(), { text: "", url: "" });
+  const button = createEmptyScheduledDispatchButton();
+  assert.match(button.clientId, /^scheduled-dispatch-button-/);
+  assert.deepEqual({ text: button.text, url: button.url }, { text: "", url: "" });
 });
 
 test("scheduled dispatch history helpers expose status labels and cancellation rules", () => {
@@ -475,4 +515,76 @@ test("scheduled dispatch history helpers expose status labels and cancellation r
     createdAt: "2026-06-16T09:00:00.000Z",
     updatedAt: "2026-06-16T09:00:00.000Z",
   }), "120363000001@g.us");
+});
+
+test("scheduled dispatch history helpers preserve pagination, ordering, and campaign summaries", () => {
+  assert.equal(HISTORY_PAGE_SIZE, 100);
+
+  const campaign = {
+    id: "campaign-a",
+    instanceId: "instance-a",
+    createdAt: "2026-06-16T09:00:00.000Z",
+  };
+  const base = {
+    instanceId: "instance-a",
+    targetType: "NUMBER" as const,
+    recipientPhone: "5511999999999",
+    recipientJid: null,
+    contentType: "TEXT" as const,
+    body: "Mensagem",
+    mediaUrl: null,
+    buttons: [],
+    providerMessageId: null,
+    failureCode: null,
+    providerError: null,
+    processedAt: null,
+    updatedAt: "2026-06-16T09:00:00.000Z",
+    campaignId: campaign.id,
+    campaign,
+  };
+  const history = sortScheduledDispatchHistory([
+    { ...base, id: "sent", status: "SENT" as const, scheduledAt: "2026-06-16T12:00:00.000Z", createdAt: "2026-06-16T09:02:00.000Z" },
+    { ...base, id: "scheduled", status: "SCHEDULED" as const, scheduledAt: "2026-06-16T11:00:00.000Z", createdAt: "2026-06-16T09:01:00.000Z" },
+    { ...base, id: "processing", status: "PROCESSING" as const, scheduledAt: "2026-06-16T10:00:00.000Z", createdAt: "2026-06-16T09:00:00.000Z" },
+    { ...base, id: "cancelled", status: "CANCELLED" as const, scheduledAt: "2026-06-16T13:00:00.000Z", createdAt: "2026-06-16T09:03:00.000Z" },
+  ]);
+
+  assert.deepEqual(history.map((dispatch) => dispatch.id), ["processing", "scheduled", "sent", "cancelled"]);
+
+  const [summary] = buildScheduledDispatchCampaignSummaries(history);
+  assert.deepEqual(summary, {
+    campaignId: campaign.id,
+    total: 4,
+    sent: 1,
+    scheduled: 1,
+    processing: 1,
+    failed: 0,
+    cancelled: 1,
+    firstScheduledAt: "2026-06-16T10:00:00.000Z",
+    lastScheduledAt: "2026-06-16T13:00:00.000Z",
+    campaign,
+  });
+});
+
+test("scheduled dispatch presentation helpers preserve upload, date, and selected-group behavior", () => {
+  assert.equal(SCHEDULED_DISPATCH_CONTENT_TYPE_LABELS.image, "Imagem");
+  assert.equal(SCHEDULED_DISPATCH_HISTORY_CONTENT_TYPE_LABELS.VIDEO, "Video");
+  assert.equal(SCHEDULED_DISPATCH_DELIVERY_MODE_LABELS.scheduled, "Agendar");
+  assert.match(SCHEDULED_DISPATCH_STATUS_TONE_CLASS_NAMES.FAILED, /text-red-800/);
+  assert.equal(resolveScheduledDispatchUploadContentType({ type: "image/png" }), "image");
+  assert.equal(resolveScheduledDispatchUploadContentType({ type: "video/mp4" }), "video");
+  assert.equal(resolveScheduledDispatchUploadContentType({ type: "application/pdf" }), null);
+  assert.equal(formatScheduledDispatchDateTime(null), "-");
+  assert.match(formatScheduledDispatchDateTime("2026-06-16T12:00:00.000Z"), /16\/06\/2026/);
+  assert.deepEqual(
+    pruneScheduledDispatchSelectedGroupJids(groups, ["120363000001@g.us", "removed@g.us"]),
+    ["120363000001@g.us"],
+  );
+});
+
+test("scheduled dispatch submission errors preserve API messages and safe fallbacks", () => {
+  assert.equal(resolveScheduledDispatchSubmitError(new Error("network down")), "Nao foi possivel salvar o disparo.");
+  assert.equal(resolveScheduledDispatchSubmitError({ isAxiosError: true, response: { data: { error: "Instancia desconectada" } } }), "Instancia desconectada");
+  assert.equal(resolveScheduledDispatchSubmitError({ isAxiosError: true, response: { data: { message: "Tente novamente" } } }), "Tente novamente");
+  assert.equal(resolveScheduledDispatchSubmitError({ isAxiosError: true }), "Nao foi possivel salvar o disparo.");
 });

@@ -246,7 +246,8 @@ function assertPublicContractUnchanged() {
 
   assert.ok(!integrationRoute.includes("interactivePayloadHelper"), "endpoint publico nao deve importar helper experimental");
   assert.ok(!integrationRoute.includes("interactiveSender"), "endpoint publico nao deve importar sender experimental");
-  assert.ok(runtimeService.includes("getRuntimeNativeInteractiveConfig"), "runtime deve montar botoes nativos internamente");
+  assert.ok(runtimeService.includes('from "./integrationDispatchInteractive.helpers"'), "runtime deve depender do helper interno de botoes nativos");
+  assert.ok(runtimeService.includes("getIntegrationNativeInteractiveConfig"), "runtime deve continuar montando botoes nativos pelo helper interno");
   assert.ok(eventCatalog.includes('new Set(["enabled", "text", "url", "buttons"])'), "contrato publico deve aceitar apenas campos de negocio do botao");
   assert.ok(!eventCatalog.includes("interactiveMessage"), "contrato publico nao deve aceitar payload tecnico do WhatsApp");
 }

@@ -1,5 +1,5 @@
 import { Prisma, type ChatMessageStatus, type ChatMessageType, type MessageDirection } from "@prisma/client";
-import { WAMessageStatus, type WAMessage, type WAMessageUpdate } from "@whiskeysockets/baileys";
+import { type WAMessage, type WAMessageUpdate } from "@whiskeysockets/baileys";
 import { prisma } from "../database/prisma";
 import { safeLogError } from "../utils/redaction";
 import { recordMessageEvent } from "./analytics/messageEvent.service";
@@ -12,48 +12,9 @@ import {
   type ChatBaileysAdapter,
 } from "./chat.baileys";
 import { chatRealtime } from "./chat.realtime";
-
-export type ChatConversation = {
-  id: string;
-  instanceId: string;
-  jid: string;
-  remoteJidAlt: string | null;
-  name: string | null;
-  profilePicUrl: string | null;
-  isGroup: boolean;
-  aiPaused: boolean;
-  aiPausedAt: Date | null;
-  lastMessageAt: Date;
-  unreadCount: number;
-  createdAt: Date;
-  updatedAt: Date;
-};
-
-export type ChatMessage = {
-  id: string;
-  conversationId: string;
-  instanceId: string;
-  jid: string;
-  fromMe: boolean;
-  body: string | null;
-  messageType: ChatMessageType;
-  status: ChatMessageStatus;
-  providerMessageId: string | null;
-  senderJid: string | null;
-  senderName: string | null;
-  mediaUrl: string | null;
-  mediaMimeType: string | null;
-  mediaDurationMs: number | null;
-  reactionEmoji: string | null;
-  editedAt: Date | null;
-  isDeleted: boolean;
-  quotedMessageId: string | null;
-  createdAt: Date;
-};
-
-export type ChatConversationSummary = ChatConversation & {
-  lastMessage: ChatMessage | null;
-};
+import { buildChatConversationSummary, buildQuotedChatWAMessage, chatStatusFromBaileysStatus } from "./chat.presentation";
+import type { ChatConversation, ChatConversationSummary, ChatEventRecorder, ChatMessage } from "./chat.store.types";
+export type { ChatConversation, ChatConversationSummary, ChatEventRecorder, ChatMessage } from "./chat.store.types";
 
 type PersistMessageInput = {
   instanceId: string;
@@ -107,7 +68,6 @@ export type ChatStore = {
   deleteConversation(input: { instanceId: string; jid: string }): Promise<void>;
 };
 
-export type ChatEventRecorder = (input: { instanceId: string; channel: "WHATSAPP"; direction: MessageDirection; usedAi: boolean }) => Promise<unknown>;
 
 export class ChatValidationError extends Error {
   code = "CHAT_VALIDATION_ERROR";
@@ -141,44 +101,8 @@ function newId(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function buildConversationSummary(conversation: ChatConversation, message: ChatMessage): ChatConversationSummary {
-  return { ...conversation, lastMessage: message };
-}
-
 function isUniqueConstraintError(err: unknown) {
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
-}
-
-function chatStatusFromBaileysStatus(status: unknown): ChatMessageStatus | null {
-  if (status === WAMessageStatus.ERROR) return "FAILED";
-  if (status === WAMessageStatus.PENDING || status === WAMessageStatus.SERVER_ACK) return "SENT";
-  if (status === WAMessageStatus.DELIVERY_ACK) return "DELIVERED";
-  if (status === WAMessageStatus.READ || status === WAMessageStatus.PLAYED) return "READ";
-  return null;
-}
-
-function messagePreviewBody(message: ChatMessage) {
-  if (message.isDeleted) return "Mensagem apagada";
-  if (message.body?.trim()) return message.body;
-  if (message.messageType === "IMAGE") return "[Imagem]";
-  if (message.messageType === "VIDEO") return "[Video]";
-  if (message.messageType === "AUDIO") return "[Audio]";
-  if (message.messageType === "DOCUMENT") return "[Documento]";
-  return "Mensagem";
-}
-
-function buildQuotedWAMessage(message: ChatMessage): WAMessage {
-  return {
-    key: {
-      id: message.providerMessageId ?? undefined,
-      remoteJid: message.jid,
-      fromMe: message.fromMe,
-    },
-    message: {
-      conversation: messagePreviewBody(message),
-    },
-    messageTimestamp: Math.floor(message.createdAt.getTime() / 1000),
-  } as WAMessage;
 }
 
 export function normalizeChatJid(value: string): string {
@@ -833,7 +757,7 @@ export function createChatService(deps: {
         isGroup: group,
       });
       chatRealtime.emitMessageNew({ instanceId: input.instanceId, message: result.message });
-      chatRealtime.emitConversationUpdate({ instanceId: input.instanceId, conversation: buildConversationSummary(result.conversation, result.message) });
+      chatRealtime.emitConversationUpdate({ instanceId: input.instanceId, conversation: buildChatConversationSummary(result.conversation, result.message) });
       return result.message;
     },
 
@@ -851,7 +775,7 @@ export function createChatService(deps: {
         status: input.status ?? "SENT",
       });
       chatRealtime.emitMessageSent({ instanceId: input.instanceId, message: result.message });
-      chatRealtime.emitConversationUpdate({ instanceId: input.instanceId, conversation: buildConversationSummary(result.conversation, result.message) });
+      chatRealtime.emitConversationUpdate({ instanceId: input.instanceId, conversation: buildChatConversationSummary(result.conversation, result.message) });
 
       return result.message;
     },
@@ -883,7 +807,7 @@ export function createChatService(deps: {
           instanceId: input.instanceId,
           jid,
           body,
-          quotedMessage: quotedMessage ? buildQuotedWAMessage(quotedMessage) : null,
+          quotedMessage: quotedMessage ? buildQuotedChatWAMessage(quotedMessage) : null,
         });
         const updated = await store.updateMessageStatus({
           messageId: result.message.id,
@@ -896,7 +820,7 @@ export function createChatService(deps: {
         chatRealtime.emitMessageSent({ instanceId: input.instanceId, message: updated });
         chatRealtime.emitConversationUpdate({
           instanceId: input.instanceId,
-          conversation: buildConversationSummary(result.conversation, updated),
+          conversation: buildChatConversationSummary(result.conversation, updated),
         });
         return updated;
       } catch (err) {
@@ -955,7 +879,7 @@ export function createChatService(deps: {
           mimeType: media.mimeType,
           caption: input.caption,
           fileName: input.fileName,
-          quotedMessage: quotedMessage ? buildQuotedWAMessage(quotedMessage) : null,
+          quotedMessage: quotedMessage ? buildQuotedChatWAMessage(quotedMessage) : null,
         });
         const providerMessageId = sent.providerMessageId ?? result.message.id;
         const stored = await writeChatMedia({
@@ -981,7 +905,7 @@ export function createChatService(deps: {
         chatRealtime.emitMessageSent({ instanceId: input.instanceId, message: updated });
         chatRealtime.emitConversationUpdate({
           instanceId: input.instanceId,
-          conversation: buildConversationSummary(result.conversation, updated),
+          conversation: buildChatConversationSummary(result.conversation, updated),
         });
         return updated;
       } catch (err) {

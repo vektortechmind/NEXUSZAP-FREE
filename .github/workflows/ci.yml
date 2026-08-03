@@ -43,6 +43,9 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci --prefix frontend
 
+      - name: Security audit policy
+        run: npm run audit:security
+
       - name: Typecheck
         run: npm run typecheck
 

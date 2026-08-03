@@ -65,11 +65,11 @@ function assertWhatsAppManagerContracts() {
 
 function assertProviderFallbackIsolationContracts() {
   const providerSource = read("src/ai/providerSelector.ts");
-  const runtimeSource = read("src/services/runtimeConfig.service.ts");
+  const runtimeSource = read("src/services/runtime-ai/runtimeConfig.service.ts");
   const telegramFilesSource = read("src/routes/telegram-files.routes.ts");
 
-  assert.ok(providerSource.includes('from "../services/runtimeConfig.service"'), "provider selector deve centralizar precedencia em runtimeConfig.service");
-  assert.ok(runtimeSource.includes('import { getPrimaryInstance, TELEGRAM_INSTANCE_SLOT } from "./instance.service";'), "runtime config deve depender da instancia primaria de WhatsApp");
+  assert.ok(providerSource.includes('from "../services/runtime-ai/runtimeConfig.service"'), "provider selector deve centralizar precedencia no modulo canonico runtime-ai");
+  assert.ok(runtimeSource.includes('import { getPrimaryInstance, TELEGRAM_INSTANCE_SLOT } from "../instances/instance.service";'), "runtime config deve depender da instancia primaria de WhatsApp");
   assert.ok(runtimeSource.includes("current && current.slot > TELEGRAM_INSTANCE_SLOT"), "fallback global deve valer apenas para instancias WhatsApp");
   assert.ok(!providerSource.includes('findFirst({ orderBy: { slot: "asc" } })'), "fallback global nao deve usar a primeira instancia absoluta por slot");
   assert.ok(!telegramFilesSource.includes("getPrimaryAgent"), "upload Telegram por instancia nao deve mais depender do owner primario");
@@ -113,4 +113,3 @@ assertProviderFallbackIsolationContracts();
 assertFrontendContracts();
 
 console.log("instance-cards-api: OK");
-

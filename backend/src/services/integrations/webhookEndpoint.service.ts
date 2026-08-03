@@ -22,6 +22,9 @@ import {
   normalizeWebhookProviderSourceType,
   type WebhookProviderPresetSeed,
 } from "./webhookProviderPreset.service";
+import { mapWebhookEndpointActivity } from "./webhookEndpointActivity.helpers";
+import { cloneWebhookEndpoint } from "./webhookEndpointClone.helpers";
+export { buildWebhookRuntimePayload } from "./webhookRuntimePayload.helpers";
 
 export type WebhookEndpointRecord = {
   id: string;
@@ -267,30 +270,6 @@ function normalizeWebhookName(value: string): string {
   return normalized;
 }
 
-function cloneEventSetting(record: WebhookEventSettingRecord): WebhookEventSettingRecord {
-  return {
-    ...record,
-    instanceId: record.instanceId ?? null,
-    createdAt: new Date(record.createdAt),
-    updatedAt: new Date(record.updatedAt),
-    instance: record.instance ? { ...record.instance } : record.instance,
-  };
-}
-
-function cloneEndpoint(record: WebhookEndpointRecord): WebhookEndpointRecord {
-  return {
-    ...record,
-    sourceType: record.sourceType ?? WebhookProviderSourceType.GENERIC,
-    issuedAt: new Date(record.issuedAt),
-    lastUsedAt: record.lastUsedAt ? new Date(record.lastUsedAt) : null,
-    disabledAt: record.disabledAt ? new Date(record.disabledAt) : null,
-    createdAt: new Date(record.createdAt),
-    updatedAt: new Date(record.updatedAt),
-    instance: record.instance ? { ...record.instance } : record.instance,
-    eventSettings: record.eventSettings?.map(cloneEventSetting),
-  };
-}
-
 function isSupportedWebhookEventSlug(value: string): value is SupportedIntegrationEventSlug {
   return (SUPPORTED_INTEGRATION_EVENT_SLUGS as readonly string[]).includes(value);
 }
@@ -387,60 +366,6 @@ function mapEndpointView(input: {
       .map(mapEventSetting)
       .sort((left, right) => SUPPORTED_INTEGRATION_EVENT_SLUGS.indexOf(left.eventSlug) - SUPPORTED_INTEGRATION_EVENT_SLUGS.indexOf(right.eventSlug)),
   };
-}
-
-function mapWebhookActivityStatus(input: {
-  replay: WebhookReplayKeyRecord;
-  job?: WebhookActivityJobRecord;
-  ingress?: WebhookActivityIngressRecord;
-  dispatch?: WebhookActivityDispatchRecord;
-}): WebhookActivityStatus {
-  if (input.job) {
-    if (input.job.status === WebhookDispatchJobStatus.PENDING) return "scheduled";
-    if (input.job.status === WebhookDispatchJobStatus.PROCESSING) return "processing";
-    if (input.job.status === WebhookDispatchJobStatus.SENT) return "sent";
-    return "failed";
-  }
-  if (input.dispatch) {
-    return input.dispatch.dispatchStatus === IntegrationDispatchStatus.SENT ? "sent" : "failed";
-  }
-  if (input.ingress?.status === IntegrationIngressStatus.ACCEPTED) return "accepted";
-  return "rejected";
-}
-
-function mapWebhookActivity(input: WebhookActivitySources): WebhookActivityItem[] {
-  const jobsByDedup = new Map(input.jobs.map((job) => [job.dedupKey, job]));
-  const ingressByDedup = new Map<string, WebhookActivityIngressRecord>();
-  for (const ingress of input.ingressLogs) {
-    if (ingress.dedupKey && !ingressByDedup.has(ingress.dedupKey)) {
-      ingressByDedup.set(ingress.dedupKey, ingress);
-    }
-  }
-  const dispatchByDedup = new Map<string, WebhookActivityDispatchRecord>();
-  for (const dispatch of input.dispatchLogs) {
-    if (dispatch.dedupKey && !dispatchByDedup.has(dispatch.dedupKey)) {
-      dispatchByDedup.set(dispatch.dedupKey, dispatch);
-    }
-  }
-
-  return input.replayKeys.map((replay) => {
-    const job = jobsByDedup.get(replay.dedupKey);
-    const ingress = ingressByDedup.get(replay.dedupKey);
-    const dispatch = dispatchByDedup.get(replay.dedupKey);
-    const status = mapWebhookActivityStatus({ replay, job, ingress, dispatch });
-    return {
-      id: job?.id ?? ingress?.id ?? replay.id,
-      webhookId: replay.webhookId,
-      eventSlug: job?.eventSlug ?? ingress?.eventSlug ?? dispatch?.eventSlug ?? null,
-      dedupKey: replay.dedupKey,
-      status,
-      receivedAt: ingress?.receivedAt ?? replay.requestTimestamp,
-      scheduledAt: job?.scheduledAt ?? null,
-      processedAt: job?.processedAt ?? dispatch?.processedAt ?? ingress?.processedAt ?? null,
-      failureCode: job?.failureCode ?? dispatch?.failureCode ?? ingress?.failureCode ?? null,
-      providerMessageId: job?.providerMessageId ?? dispatch?.providerMessageId ?? null,
-    };
-  });
 }
 
 export function createPrismaWebhookEndpointStore(db: PrismaClient = prisma): WebhookEndpointStore {
@@ -679,22 +604,6 @@ export function createPrismaWebhookEndpointStore(db: PrismaClient = prisma): Web
       });
 
       return { replayKeys, jobs, ingressLogs, dispatchLogs };
-    },
-  };
-}
-
-export function buildWebhookRuntimePayload(input: {
-  eventSetting: Pick<WebhookEventSettingRecord, "useDefaultTemplate" | "customTemplateBody">;
-  payload: Record<string, unknown>;
-}): Record<string, unknown> {
-  if (input.eventSetting.useDefaultTemplate || !input.eventSetting.customTemplateBody) {
-    return input.payload;
-  }
-
-  return {
-    ...input.payload,
-    message: {
-      body: input.eventSetting.customTemplateBody,
     },
   };
 }
@@ -945,7 +854,7 @@ export function createWebhookEndpointService(store: WebhookEndpointStore) {
       });
       return {
         webhookId: endpoint.id,
-        activity: mapWebhookActivity(sources),
+        activity: mapWebhookEndpointActivity(sources),
       };
     },
   };
@@ -962,11 +871,11 @@ export function createInMemoryWebhookEndpointStore(seed?: {
   activitySources?: Record<string, WebhookActivitySources>;
 }): WebhookEndpointStore {
   const instances = new Map<string, WebhookEndpointInstanceRef>((seed?.instances ?? []).map((instance) => [instance.id, { ...instance }]));
-  const endpoints = new Map<string, WebhookEndpointRecord>((seed?.endpoints ?? []).map((endpoint) => [endpoint.id, cloneEndpoint(endpoint)]));
+  const endpoints = new Map<string, WebhookEndpointRecord>((seed?.endpoints ?? []).map((endpoint) => [endpoint.id, cloneWebhookEndpoint(endpoint)]));
   const activitySources = new Map<string, WebhookActivitySources>(Object.entries(seed?.activitySources ?? {}));
 
   function withRelations(record: WebhookEndpointRecord): WebhookEndpointRecord {
-    return cloneEndpoint({
+    return cloneWebhookEndpoint({
       ...record,
       instance: instances.get(record.instanceId) ?? null,
       eventSettings: (record.eventSettings ?? []).map((setting) => ({

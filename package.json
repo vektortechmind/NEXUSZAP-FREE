@@ -13,14 +13,26 @@
     "build": "npm run build:backend && npm run build:frontend",
     "test": "npm run test --prefix backend && npm run test:chat-frontend --prefix frontend",
     "test:smoke": "npm run test --prefix backend",
-    "doctor": "npx react-doctor@latest"
+    "test:e2e:production": "node scripts/production-e2e.cjs",
+    "doctor": "npx react-doctor@latest",
+    "audit:security": "node scripts/audit-security.mjs"
   },
   "dependencies": {
-    "fastify": "^5.8.5"
+    "fastify": "^5.11.0"
   },
   "devDependencies": {
-    "concurrently": "^10.0.3",
-    "tsx": "^4.22.4"
+    "@playwright/test": "^1.62.1",
+    "concurrently": "^10.0.4",
+    "tsx": "^4.23.5"
+  },
+  "overrides": {
+    "@fastify/ajv-compiler": {
+      "fast-uri": "3.1.5"
+    },
+    "fast-json-stringify@6.4.0": {
+      "fast-uri": "3.1.5"
+    },
+    "find-my-way": "9.7.0"
   },
   "license": "SEE LICENSE IN LICENSE.md"
 }

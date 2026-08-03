@@ -2,6 +2,7 @@ export type ScheduledDispatchTargetType = "number" | "group";
 export type ScheduledDispatchContentType = "text" | "image" | "video";
 export type ScheduledDispatchDeliveryMode = "immediate" | "scheduled";
 export type ScheduledDispatchUrlButton = {
+  clientId?: string;
   text: string;
   url: string;
 };
@@ -106,6 +107,7 @@ export type ScheduledDispatchDraftValidationOptions = {
 
 export const MAX_SCHEDULED_DISPATCH_BUTTONS = 3;
 export const MAX_SCHEDULED_DISPATCH_BUTTON_TEXT_LENGTH = 60;
+let nextScheduledDispatchButtonId = 1;
 
 export const SCHEDULED_DISPATCH_STATUS_LABELS: Record<ScheduledDispatchStatus, string> = {
   SCHEDULED: "Agendado",
@@ -115,8 +117,8 @@ export const SCHEDULED_DISPATCH_STATUS_LABELS: Record<ScheduledDispatchStatus, s
   CANCELLED: "Cancelado",
 };
 
-export function createEmptyScheduledDispatchButton() {
-  return { text: "", url: "" };
+export function createEmptyScheduledDispatchButton(initial: Pick<ScheduledDispatchUrlButton, "text" | "url"> = { text: "", url: "" }) {
+  return { clientId: `scheduled-dispatch-button-${nextScheduledDispatchButtonId++}`, text: initial.text, url: initial.url };
 }
 
 export function createInitialScheduledDispatchDraft(now = new Date()): ScheduledDispatchDraft {
@@ -181,7 +183,7 @@ export function applyTemplateToDraft(draft: ScheduledDispatchDraft, template: Sc
     body: template.body ?? "",
     mediaUrl: template.mediaUrl ?? "",
     mediaFileName: template.mediaFileName ?? "",
-    buttons: template.buttons.map((button) => ({ ...button })),
+    buttons: template.buttons.map((button) => createEmptyScheduledDispatchButton(button)),
   };
 }
 
@@ -197,9 +199,13 @@ export function buildScheduledDispatchTemplatePayload(draft: ScheduledDispatchDr
 }
 
 export function normalizeScheduledDispatchButtons(buttons: ScheduledDispatchUrlButton[]) {
-  return buttons
-    .map((button) => ({ text: button.text.trim(), url: button.url.trim() }))
-    .filter((button) => button.text || button.url);
+  const normalized: Array<Pick<ScheduledDispatchUrlButton, "text" | "url">> = [];
+  for (const button of buttons) {
+    const text = button.text.trim();
+    const url = button.url.trim();
+    if (text || url) normalized.push({ text, url });
+  }
+  return normalized;
 }
 
 function normalizeBrazilPhoneDigits(digits: string) {
