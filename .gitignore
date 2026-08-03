@@ -65,6 +65,9 @@ CHANGELOG-LOCAL-vs-REMOTE.md
 docs/
 
 # IDE and OS files
+.claude/
+CLAUDE.md
+payloadsgetfy/
 .vscode/
 .idea/
 *.swp
