@@ -19,6 +19,10 @@ const {
   UnsupportedIntegrationEventError,
   InvalidIntegrationCustomMessageError,
 } = require("../src/services/integrations/integrationEventCatalog.service.ts");
+const { WebhookProviderSourceType } = require("@prisma/client");
+const {
+  normalizeWebhookProviderEvent,
+} = require("../src/services/integrations/webhookProviderPreset.service.ts");
 
 function createBasePayload() {
   return {
@@ -415,6 +419,218 @@ function expectPhoneContext(context, digits) {
       ctaUrlButton: null,
       automaticButtons: null,
     });
+  }
+
+  {
+    const normalized = normalizeWebhookProviderEvent({
+      sourceType: WebhookProviderSourceType.CAKTO,
+      event: "purchase_approved",
+      payload: {
+        data: {
+          secret: "cakto-secret",
+          customer: {
+            name: "Cliente Cakto",
+            email: "cliente@cakto.com",
+            phone: "+55 (11) 99999-9999",
+            docNumber: "12345678900",
+          },
+          id: "cakto-order-1",
+          refId: "REF-123",
+          status: "paid",
+          amount: 197,
+          createdAt: "2026-08-01T12:00:00.000Z",
+          paymentMethod: "pix",
+          checkoutUrl: "https://pay.cakto.com.br/B8BcHrY",
+          product: {
+            name: "Produto Cakto",
+            id: "prod-cakto",
+            type: "unique",
+            image: "products/cakto/capa.jpg",
+          },
+          offer: {
+            id: "offer-cakto",
+            name: "Oferta Cakto",
+            price: 197,
+          },
+          pix: {
+            qrCode: "000201",
+            expirationDate: "2026-08-02T12:00:00.000Z",
+          },
+        },
+      },
+    });
+    const context = normalizeIntegrationEventContext(normalized.event, normalized.payload);
+    assert.equal(context.eventSlug, "pedido_pago");
+    assert.equal(context.customer.name, "Cliente Cakto");
+    assert.equal(context.phoneDigits, "5511999999999");
+    assert.equal(context.checkoutLink, "https://pay.cakto.com.br/B8BcHrY");
+    assert.equal(context.productName, "Produto Cakto");
+    assert.equal(context.productImage, "https://pay.cakto.com.br/storage/products/cakto/capa.jpg");
+    assert.equal(context.pix, null);
+  }
+
+  {
+    const normalized = normalizeWebhookProviderEvent({
+      sourceType: WebhookProviderSourceType.CAKTO,
+      event: "pix_gerado",
+      payload: {
+        data: {
+          secret: "cakto-secret",
+          customer: {
+            name: "Cliente Pix",
+            phone: "+55 (11) 98888-7777",
+          },
+          id: "pix-order-1",
+          status: "pending",
+          amount: 197,
+          checkoutUrl: "https://pay.cakto.com.br/B8BcHrY",
+          product: {
+            name: "Produto Pix",
+            id: "prod-pix",
+            type: "unique",
+          },
+          pix: {
+            qrCode: "000201",
+            expirationDate: "2026-08-02T12:00:00.000Z",
+          },
+        },
+      },
+    });
+    const context = normalizeIntegrationEventContext(normalized.event, normalized.payload);
+    assert.equal(context.eventSlug, "pix_gerado");
+    assert.equal(context.customer.name, "Cliente Pix");
+    assert.equal(context.pixQrCode, "000201");
+    assert.deepEqual(context.pix, {
+      qrcode: "000201",
+      copyPaste: "000201",
+      transactionId: null,
+    });
+  }
+
+  {
+    const normalized = normalizeWebhookProviderEvent({
+      sourceType: WebhookProviderSourceType.CAKTO,
+      event: "checkout_abandonment",
+      payload: {
+        data: {
+          secret: "cakto-secret",
+          customerName: "Lead Cakto",
+          customerEmail: "lead@cakto.com",
+          customerCellphone: "34999999999",
+          checkoutUrl: "https://pay.cakto.com.br/B8BcHrY",
+          product: {
+            name: "Curso Cakto",
+            id: "prod-cakto",
+            type: "unique",
+          },
+        },
+      },
+    });
+    const context = normalizeIntegrationEventContext(normalized.event, normalized.payload);
+    assert.equal(context.customer.name, "Lead Cakto");
+    assert.equal(context.phoneDigits, "5534999999999");
+    assert.equal(context.checkoutLink, "https://pay.cakto.com.br/B8BcHrY");
+    assert.equal(context.productName, "Curso Cakto");
+  }
+
+  {
+    const normalized = normalizeWebhookProviderEvent({
+      sourceType: WebhookProviderSourceType.CAKTO,
+      event: "boleto_gerado",
+      payload: {
+        data: {
+          secret: "cakto-secret",
+          customer: {
+            name: "Cliente Boleto",
+            phone: "+55 (11) 97777-6666",
+          },
+          id: "boleto-order-1",
+          status: "pending",
+          amount: 197,
+          checkoutUrl: "https://pay.cakto.com.br/B8BcHrY",
+          product: {
+            name: "Produto Boleto",
+            id: "prod-boleto",
+            type: "unique",
+          },
+          boletoUrl: "https://cdn.cakto.com.br/boleto.pdf",
+          barcode: "23790001089019590089069000595806111810000000555",
+          expirationDate: "2026-08-10T12:00:00.000Z",
+        },
+      },
+    });
+    const context = normalizeIntegrationEventContext(normalized.event, normalized.payload);
+    assert.equal(context.eventSlug, "boleto_gerado");
+    assert.equal(context.customer.name, "Cliente Boleto");
+    assert.equal(context.boletoUrl, "https://cdn.cakto.com.br/boleto.pdf");
+    assert.deepEqual(context.boleto, {
+      amount: "197",
+      expireAt: "2026-08-10T12:00:00.000Z",
+      barcode: "23790001089019590089069000595806111810000000555",
+      pdfUrl: "https://cdn.cakto.com.br/boleto.pdf",
+    });
+  }
+
+  {
+    const normalized = normalizeWebhookProviderEvent({
+      sourceType: WebhookProviderSourceType.CAKTO,
+      event: "subscription_renewed",
+      payload: {
+        data: {
+          secret: "cakto-secret",
+          customer: {
+            name: "Cliente Assinatura",
+            phone: "+55 (11) 96666-5555",
+          },
+          id: "sub-order-1",
+          status: "paid",
+          amount: 21.31,
+          checkoutUrl: "https://pay.cakto.com.br/B8BcHrY",
+          product: {
+            name: "Plano Assinatura",
+            id: "prod-assinatura",
+            type: "subscription",
+          },
+          subscription: {
+            id: "sub-1",
+            status: "active",
+            current_period: 2,
+            amount: "21.31",
+          },
+        },
+      },
+    });
+    const context = normalizeIntegrationEventContext(normalized.event, normalized.payload);
+    assert.equal(context.eventSlug, "assinatura_renovada");
+    assert.equal(context.customer.name, "Cliente Assinatura");
+    assert.equal(context.productName, "Plano Assinatura");
+    assert.equal(context.total, "21.31");
+  }
+
+  {
+    const normalized = normalizeWebhookProviderEvent({
+      sourceType: WebhookProviderSourceType.CAKTO,
+      event: "chargeback",
+      payload: {
+        data: {
+          secret: "cakto-secret",
+          customer: {
+            name: "Cliente Chargeback",
+            phone: "+55 (11) 95555-4444",
+          },
+          id: "chargeback-order-1",
+          status: "chargeback",
+          amount: 197,
+          checkoutUrl: "https://pay.cakto.com.br/B8BcHrY",
+          product: {
+            name: "Produto Chargeback",
+            id: "prod-chargeback",
+            type: "unique",
+          },
+        },
+      },
+    });
+    assert.equal(normalized.event, "reembolso");
   }
 
   {

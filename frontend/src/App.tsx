@@ -12,6 +12,7 @@ import { ChatPage } from "./pages/ChatPage";
 import { ScheduledDispatchPage } from "./pages/ScheduledDispatchPage";
 import { Integracoes } from "./pages/Integracoes";
 import { IntegracoesDocumentacao } from "./pages/IntegracoesDocumentacao";
+import { IntegracoesWebhooksDocumentacao } from "./pages/IntegracoesWebhooksDocumentacao";
 import { DockerSetup } from "./pages/DockerSetup";
 import { CreateAdmin } from "./pages/CreateAdmin";
 import { Sidebar } from "./components/Sidebar";
@@ -116,6 +117,7 @@ function AppRoutes() {
         <Route path="agente" element={<Agente />} />
         <Route path="integracoes" element={<Integracoes />} />
         <Route path="integracoes/documentacao" element={<IntegracoesDocumentacao />} />
+        <Route path="integracoes/webhooks/documentacao" element={<IntegracoesWebhooksDocumentacao />} />
         <Route path="telegram" element={<Navigate to="/agente" replace />} />
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="chat" element={<ChatPage />} />

@@ -42,6 +42,24 @@ enum IntegrationCredentialStatus {
   REVOKED
 }
 
+enum WebhookEndpointStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum WebhookProviderSourceType {
+  GENERIC
+  GETFY
+  CAKTO
+}
+
+enum WebhookDispatchJobStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+}
+
 enum IntegrationIngressStatus {
   ACCEPTED
   REJECTED_AUTH
@@ -114,6 +132,8 @@ model Instance {
   messages            Message[]
   agent               Agent?
   integrationCredentials IntegrationCredential[]
+  webhookEndpoints    WebhookEndpoint[] @relation("WebhookEndpointInstance")
+  webhookEventSettings WebhookEventSetting[] @relation("WebhookEventSettingInstance")
   scheduledDispatchCampaigns ScheduledDispatchCampaign[]
   scheduledDispatches ScheduledDispatch[]
 
@@ -275,6 +295,92 @@ model IntegrationReplayKey {
   @@unique([credentialId, dedupKey])
   @@index([credentialId, expiresAt])
   @@index([expiresAt])
+}
+
+model WebhookEndpoint {
+  id             String                @id @default(uuid())
+  name           String
+  instanceId     String
+  instance       Instance              @relation("WebhookEndpointInstance", fields: [instanceId], references: [id], onDelete: Cascade)
+  tokenHash      String                @unique
+  encryptedToken String
+  tokenPreview   String
+  status         WebhookEndpointStatus @default(ACTIVE)
+  sourceType     WebhookProviderSourceType @default(GENERIC)
+  issuedAt       DateTime              @default(now())
+  lastUsedAt     DateTime?
+  disabledAt     DateTime?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @default(now()) @updatedAt
+
+  eventSettings  WebhookEventSetting[]
+  replayKeys     WebhookReplayKey[]
+  dispatchJobs   WebhookDispatchJob[]
+
+  @@index([instanceId])
+  @@index([status])
+  @@index([sourceType])
+  @@index([instanceId, status])
+}
+
+model WebhookEventSetting {
+  id              String          @id @default(uuid())
+  webhookId       String
+  webhook         WebhookEndpoint @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  instanceId      String?
+  instance        Instance?       @relation("WebhookEventSettingInstance", fields: [instanceId], references: [id], onDelete: SetNull)
+  eventSlug       String
+  enabled         Boolean         @default(true)
+  delaySeconds    Int             @default(0)
+  useDefaultTemplate Boolean      @default(true)
+  customTemplateBody String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @default(now()) @updatedAt
+
+  @@unique([webhookId, eventSlug])
+  @@index([webhookId])
+  @@index([instanceId])
+  @@index([eventSlug])
+  @@index([enabled])
+}
+
+model WebhookReplayKey {
+  id               String          @id @default(uuid())
+  webhookId        String
+  webhook          WebhookEndpoint @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  dedupKey         String
+  requestTimestamp DateTime
+  expiresAt        DateTime
+  createdAt        DateTime        @default(now())
+
+  @@unique([webhookId, dedupKey])
+  @@index([webhookId, expiresAt])
+  @@index([expiresAt])
+}
+
+model WebhookDispatchJob {
+  id               String                   @id @default(uuid())
+  webhookId        String
+  webhook          WebhookEndpoint          @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  ingressLogId     String?
+  instanceId       String
+  eventSlug        String
+  dedupKey         String
+  payloadJson      String
+  scheduledAt      DateTime
+  status           WebhookDispatchJobStatus @default(PENDING)
+  failureCode      String?
+  providerMessageId String?
+  lockedAt         DateTime?
+  processedAt      DateTime?
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @default(now()) @updatedAt
+
+  @@unique([webhookId, dedupKey])
+  @@index([webhookId, scheduledAt])
+  @@index([status, scheduledAt])
+  @@index([lockedAt])
+  @@index([eventSlug, createdAt])
 }
 
 model IntegrationIngressLog {
