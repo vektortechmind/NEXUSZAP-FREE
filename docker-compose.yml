@@ -22,7 +22,8 @@ services:
     env_file:
       - ./backend/.env
     volumes:
-      - ./backend/.env:/app/.env:ro
+      # Setup persists domains and the initial administrator in this file.
+      - ./backend/.env:/app/.env
       - chat_media:/app/storage/chat-media
     depends_on:
       postgres:

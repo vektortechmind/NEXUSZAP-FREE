@@ -4,6 +4,12 @@ Todas as mudanças relevantes deste projeto serão documentadas neste arquivo.
 
 ## [Unreleased]
 
+## [1.0.20] - 2026-08-03
+
+### Fixed
+
+- Corrigida a configuração de domínio da instalação Docker: `backend/.env` agora é montado com escrita no container, permitindo ao setup persistir `APP_URL`, CORS e o administrador inicial sem erro `EROFS`.
+
 ## [1.0.19] - 2026-08-03
 
 ### Fixed

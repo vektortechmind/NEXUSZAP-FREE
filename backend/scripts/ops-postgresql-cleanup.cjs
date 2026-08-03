@@ -140,6 +140,7 @@ assert.ok(
   read("docker-compose.yml").includes('${FRONTEND_HTTP_PORT:-8081}:80'),
   "docker-compose.yml deve publicar frontend em 8081 quando FRONTEND_HTTP_PORT nao existir"
 );
+assertNo("docker-compose.yml", [/\.\/backend\/\.env:\/app\/\.env:ro/]);
 assert.ok(
   read("update.sh").includes("run_backend_migrations_docker"),
   "update.sh deve verificar e aplicar migrations Prisma no fluxo Docker"
