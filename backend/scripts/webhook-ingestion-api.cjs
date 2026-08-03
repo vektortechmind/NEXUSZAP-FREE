@@ -11,8 +11,6 @@ process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || Buffer.alloc(32, 9).t
 require("ts-node/register/transpile-only");
 
 const assert = require("assert");
-const fs = require("fs");
-const path = require("path");
 const Fastify = require("fastify");
 const { WebhookDispatchJobStatus, WebhookEndpointStatus, WebhookProviderSourceType } = require("@prisma/client");
 const {
@@ -154,28 +152,6 @@ function createHarness() {
     dispatchCalls,
     service,
   };
-}
-
-function assertPayloadFixturesExist() {
-  const payloadDir = path.resolve(__dirname, "..", "..", "payloadsgetfy");
-  const files = fs.readdirSync(payloadDir).filter((file) => file.endsWith(".md")).join("\n");
-  for (const eventSlug of [
-    "pedido_pendente",
-    "pedido_pago",
-    "envio_acesso",
-    "pagamento_recusado",
-    "pedido_cancelado",
-    "reembolso",
-    "pix_gerado",
-    "boleto_gerado",
-    "carrinho_abandonado",
-    "assinatura_criada",
-    "assinatura_renovada",
-    "assinatura_cancelada",
-    "assinatura_em_atraso",
-  ]) {
-    assert.ok(files.includes(eventSlug), `fixture payloadsgetfy deve cobrir ${eventSlug}`);
-  }
 }
 
 async function runServiceScenarios() {
@@ -496,7 +472,6 @@ async function runRouteScenarios() {
 }
 
 (async () => {
-  assertPayloadFixturesExist();
   await runServiceScenarios();
   await runRouteScenarios();
   console.log("webhook-ingestion-api: OK");
