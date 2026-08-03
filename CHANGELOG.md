@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes deste projeto serão documentadas neste arquivo.
 
+## [Unreleased]
+
+### Changed
+
+- Atualizada a seção de instalação assistida do README com contratação de instalação completa na VPS por `R$ 69,99` e a opção de instalação com suporte individual de uso por `R$ 139,00`.
+- Esclarecido que o contato de instalação é exclusivo para clientes que pretendem contratar o serviço; dúvidas gerais devem ser resolvidas pela documentação do repositório ou por uma IA usando o link do projeto.
+
 ## [1.0.17] - 2026-06-18
 
 ### Added

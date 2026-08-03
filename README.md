@@ -61,15 +61,24 @@ O instalador clona o repositorio quando necessario, prepara `backend/.env`, gera
 
 ## Instalação assistida
 
-Quer usar o NexusZAP sem lidar com a parte técnica da instalação?
+Quer usar o NexusZAP sem lidar com a parte técnica da instalação? O projeto é gratuito e pode ser instalado por conta própria seguindo este README. Se preferir contratar o serviço, eu instalo o sistema diretamente na VPS do cliente e o entrego instalado, configurado e pronto para uso.
 
-O projeto é gratuito e pode ser instalado por conta própria seguindo este README. Para quem prefere ajuda, ofereço um serviço opcional de instalação assistida e orientação inicial de uso.
+**Instalação na VPS — R$ 69,99**
 
-Serviço opcional a partir de **R$ 29,99**.
+- Instalação completa do NexusZAP na VPS do cliente.
+- Configuração da stack Docker e validação de que o painel está acessível.
+- Entrega do sistema instalado e pronto para uso.
+
+**Instalação na VPS + suporte individual de uso — R$ 139,00**
+
+- Inclui toda a instalação completa na VPS.
+- Inclui suporte individual para orientação de uso após a entrega.
+
+> Entre em contato apenas se você realmente pretende contratar a instalação. Este atendimento não responde dúvidas gerais sobre a ferramenta, pedidos de suporte gratuito ou outros assuntos. Para entender o NexusZAP antes de contratar, leia o repositório ou cole o link do projeto em uma IA e peça uma explicação detalhada.
 
 <div align="center">
 
-<a href="https://wa.me/447308028362?text=Ol%C3%A1%2C%20tenho%20interesse%20na%20instala%C3%A7%C3%A3o%20assistida%20do%20NexusZAP%20a%20partir%20de%20R%24%2029%2C99.%20Pode%20me%20passar%20mais%20informa%C3%A7%C3%B5es%3F" target="_blank">
+<a href="https://wa.me/447308028362?text=Ol%C3%A1%2C%20quero%20contratar%20a%20instala%C3%A7%C3%A3o%20do%20NexusZAP%20na%20minha%20VPS." target="_blank">
   <img src="https://img.shields.io/badge/Solicitar%20instala%C3%A7%C3%A3o%20assistida-WhatsApp-25D366?style=for-the-badge&logo=whatsapp&logoColor=white" alt="Solicitar instalação assistida pelo WhatsApp" />
 </a>
 
