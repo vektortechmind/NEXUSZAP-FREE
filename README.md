@@ -1,4 +1,4 @@
-# NexusZAP - Chatbot com IA v1.0.17
+# NexusZAP - Chatbot com IA v1.0.19
 
 <div align="center">
 

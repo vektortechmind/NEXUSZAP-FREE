@@ -4,6 +4,15 @@ Todas as mudanças relevantes deste projeto serão documentadas neste arquivo.
 
 ## [Unreleased]
 
+## [1.0.19] - 2026-08-03
+
+### Fixed
+
+- Corrigido o ciclo de vida do realtime do chat: listeners do Socket.IO sao removidos explicitamente e uma resposta tardia de token nao reconecta um socket fechado manualmente.
+- O visualizador de midia agora usa dialog modal nativo, com foco contido e fechamento seguro por Escape.
+- Controles de video, menu de contexto e entrada numerica de memoria do agente receberam correcoes de acessibilidade e validacao.
+- A tela de webhooks mantem compatibilidade com configuracoes antigas sem mensagens extras.
+
 ### Changed
 
 - Atualizada a seção de instalação assistida do README com contratação de instalação completa na VPS por `R$ 69,99` e a opção de instalação com suporte individual de uso por `R$ 139,00`.
