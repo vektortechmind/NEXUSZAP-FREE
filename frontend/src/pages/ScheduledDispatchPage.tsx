@@ -18,12 +18,12 @@ import {
   createInitialScheduledDispatchDraft,
   filterScheduledDispatchGroups,
   isSafeMediaUrl,
-  isTemplateMediaUrl,
   MAX_SCHEDULED_DISPATCH_BUTTONS,
   normalizeScheduledDispatchDelay,
   normalizeScheduledDispatchPauseEveryCount,
   normalizeScheduledDispatchButtons,
   normalizeScheduledDispatchPhones,
+  resetScheduledDispatchDraftAfterSubmit,
   resolveScheduledDispatchDelayRange,
   resolveScheduledDispatchIso,
   resolveScheduledDispatchTargetLabel,
@@ -176,7 +176,6 @@ function buildCampaignSummaries(dispatches: ScheduledDispatchHistoryItem[]): Cam
 export function ScheduledDispatchPage() {
   const { addToast } = useToast();
   const mediaInputRef = useRef<HTMLInputElement | null>(null);
-  const templateMediaInputRef = useRef<HTMLInputElement | null>(null);
   const [activeView, setActiveView] = useState<"composer" | "history">("composer");
   const [historyPage, setHistoryPage] = useState(1);
   const [instances, setInstances] = useState<InstanceOption[]>([]);
@@ -204,7 +203,6 @@ export function ScheduledDispatchPage() {
   const [loadingTemplates, setLoadingTemplates] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [deletingTemplate, setDeletingTemplate] = useState(false);
-  const [uploadingTemplateMedia, setUploadingTemplateMedia] = useState(false);
 
   const validation = useMemo(() => validateScheduledDispatchDraft(draft, { hasConnectedInstance: instances.length > 0 }), [draft, instances.length]);
   const visibleGroups = useMemo(() => filterScheduledDispatchGroups(groups, deferredGroupSearch), [deferredGroupSearch, groups]);
@@ -461,34 +459,6 @@ export function ScheduledDispatchPage() {
     }
   }
 
-  async function handleUploadTemplateMedia(file: File) {
-    const uploadContentType = resolveUploadContentType(file);
-    if (!uploadContentType) {
-      addToast("Selecione uma imagem ou video valido.", "error");
-      return;
-    }
-
-    setUploadingTemplateMedia(true);
-    try {
-      const form = new FormData();
-      form.append("contentType", uploadContentType);
-      form.append("file", file);
-      const res = await api.post<UploadMediaResponse>("/scheduled-dispatch-templates/media", form);
-      setDraft((current) => ({
-        ...current,
-        contentType: uploadContentType,
-        mediaUrl: res.data.mediaUrl,
-        mediaFileName: res.data.fileName,
-      }));
-      addToast("Midia de template enviada com sucesso.", "success");
-    } catch (err) {
-      console.error(err);
-      addToast("Nao foi possivel enviar a midia do template.", "error");
-    } finally {
-      setUploadingTemplateMedia(false);
-    }
-  }
-
   function handleClearMedia() {
     setDraft((current) => ({
       ...current,
@@ -514,11 +484,6 @@ export function ScheduledDispatchPage() {
       addToast("Informe um nome para o template.", "error");
       return;
     }
-    if (draft.contentType !== "text" && !isTemplateMediaUrl(draft.mediaUrl)) {
-      addToast("Para salvar template com midia, envie a midia pela area de templates.", "error");
-      return;
-    }
-
     setSavingTemplate(true);
     try {
       const payload = buildScheduledDispatchTemplatePayload(draft, name);
@@ -590,16 +555,7 @@ export function ScheduledDispatchPage() {
         scheduledAt: draft.deliveryMode === "scheduled" ? resolveScheduledDispatchIso(draft) : null,
       });
       setLastCreatedIds(res.data.dispatches.map((dispatch) => dispatch.id));
-      setDraft((current) => ({
-        ...current,
-        phonesText: current.targetType === "number" ? "" : current.phonesText,
-        contentType: "text",
-        body: "",
-        mediaUrl: "",
-        mediaFileName: "",
-        buttons: [],
-        scheduledAt: createInitialScheduledDispatchDraft().scheduledAt,
-      }));
+      setDraft((current) => resetScheduledDispatchDraftAfterSubmit(current));
       setHistoryPage(1);
       try {
         await loadHistory(draft.instanceId);
@@ -881,35 +837,16 @@ export function ScheduledDispatchPage() {
                 </Button>
               </div>
 
-              <div className="flex flex-col gap-2 rounded-lg border border-dashed border-slate-300 px-3 py-2.5 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs text-slate-500 dark:text-slate-400">Para salvar template com imagem ou video, envie a midia global aqui.</p>
-                <div className="flex flex-wrap gap-2">
-                  <input
-                    ref={templateMediaInputRef}
-                    type="file"
-                    className="hidden"
-                    accept="image/*,video/*"
-                    disabled={uploadingTemplateMedia}
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      if (file) {
-                        void handleUploadTemplateMedia(file);
-                        event.target.value = "";
-                      }
-                    }}
-                  />
-                  <Button size="sm" variant="secondary" onClick={() => templateMediaInputRef.current?.click()} loading={uploadingTemplateMedia}>
-                    Midia de template
-                  </Button>
-                </div>
-              </div>
+              <p className="rounded-lg border border-dashed border-slate-300 px-3 py-2.5 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                Salvar como template guarda o conteudo atual do disparo, incluindo mensagem, midia e botoes.
+              </p>
             </div>
 
             <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-950/30">
               <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Midia opcional</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Upload local unico para imagem ou video.</p>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Midia da mensagem</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Imagem ou video opcional. Ao salvar como template, esta midia vai junto.</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <input
@@ -1233,20 +1170,6 @@ export function ScheduledDispatchPage() {
                             <span className="block break-all font-mono">{dispatch.providerMessageId || "-"}</span>
                           </div>
                         </div>
-
-                        {dispatch.body ? (
-                          <p className="rounded-lg bg-slate-50 px-2.5 py-2 text-xs text-slate-700 dark:bg-slate-900 dark:text-slate-300">{dispatch.body}</p>
-                        ) : null}
-
-                        {dispatch.buttons.length > 0 ? (
-                          <div className="flex flex-wrap gap-2">
-                            {dispatch.buttons.map((button, index) => (
-                              <a key={`${dispatch.id}-button-${index}`} href={button.url} target="_blank" rel="noreferrer" className="inline-flex rounded-full border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-emerald-500 hover:text-emerald-700 dark:border-slate-700 dark:text-slate-300 dark:hover:border-emerald-400 dark:hover:text-emerald-300">
-                                {button.text}
-                              </a>
-                            ))}
-                          </div>
-                        ) : null}
 
                         {dispatch.failureCode || dispatch.providerError ? (
                           <InlineAlert tone="danger" title={dispatch.failureCode || "Falha"}>

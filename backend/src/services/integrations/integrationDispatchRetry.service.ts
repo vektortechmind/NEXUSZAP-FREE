@@ -35,6 +35,8 @@ export type IntegrationDispatchRetryWorkerDeps = {
   now?: () => Date;
   staleLockMs?: number;
   maxAttempts?: number;
+  intervalMs?: number;
+  batchSize?: number;
 };
 
 export type ProcessIntegrationDispatchRetryOptions = {
@@ -88,6 +90,11 @@ export function createIntegrationDispatchRetryWorker(deps: IntegrationDispatchRe
   const now = deps.now ?? (() => new Date());
   const staleLockMs = deps.staleLockMs ?? 5 * 60_000;
   const maxAttempts = deps.maxAttempts ?? DEFAULT_INTEGRATION_DISPATCH_RETRY_MAX_ATTEMPTS;
+  const intervalMs = Math.max(deps.intervalMs ?? 15_000, 1_000);
+  const batchSize = Math.min(Math.max(deps.batchSize ?? 25, 1), 100);
+
+  let timer: NodeJS.Timeout | null = null;
+  let running = false;
 
   return {
     async processDue(options: ProcessIntegrationDispatchRetryOptions = {}): Promise<IntegrationDispatchRetryResult> {
@@ -187,6 +194,39 @@ export function createIntegrationDispatchRetryWorker(deps: IntegrationDispatchRe
       }
 
       return result;
+    },
+
+    async runDue(): Promise<IntegrationDispatchRetryResult> {
+      if (running) {
+        return {
+          scanned: 0,
+          claimed: 0,
+          succeeded: 0,
+          failed: 0,
+          skipped: 0,
+          exhausted: 0,
+          errors: [],
+        };
+      }
+      running = true;
+      try {
+        return await this.processDue({ limit: batchSize });
+      } finally {
+        running = false;
+      }
+    },
+
+    start() {
+      if (timer) return;
+      timer = setInterval(() => {
+        void this.runDue().catch(() => undefined);
+      }, intervalMs);
+    },
+
+    stop() {
+      if (!timer) return;
+      clearInterval(timer);
+      timer = null;
     },
   };
 }

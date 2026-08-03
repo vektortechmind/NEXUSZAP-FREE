@@ -17,6 +17,8 @@ import { dashboardRoutes } from "./routes/dashboard.routes";
 import updateRoutes from "./routes/update.routes";
 import { setupRoutes } from "./routes/setup.routes";
 import { integrationRoutes } from "./routes/integration.routes";
+import { webhookEndpointRoutes } from "./routes/webhook-endpoint.routes";
+import { webhookRoutes } from "./routes/webhook.routes";
 import { chatRoutes } from "./routes/chat.routes";
 import { scheduledDispatchRoutes } from "./routes/scheduled-dispatch.routes";
 import { scheduledDispatchTemplateRoutes } from "./routes/scheduled-dispatch-template.routes";
@@ -24,6 +26,8 @@ import { chatRealtime } from "./services/chat.realtime";
 import { createChatSocketServer } from "./services/chat.websocket";
 import { startChatMediaCleanupJob } from "./services/chat.mediaStorage";
 import { scheduledDispatchWorker } from "./services/scheduled-dispatch.worker";
+import { webhookDispatchWorker } from "./services/integrations/webhookDispatch.worker";
+import { integrationDispatchRetryWorker } from "./services/integrations/integrationDispatchRetry.service";
 import { InstanceManager } from "./whatsapp/InstanceManager";
 import { TelegramBotManager } from "./telegram/TelegramBotManager";
 import { buildAllowedOrigins, createOriginGuard, isCorsOriginAllowedForRequest, verifyCsrf } from "./security/middlewares";
@@ -112,6 +116,8 @@ export async function buildServer() {
   await fastify.register(updateRoutes, { prefix: "/api" });
   await fastify.register(setupRoutes, { prefix: "/api/setup" });
   await fastify.register(integrationRoutes, { prefix: "/api/integrations" });
+  await fastify.register(webhookEndpointRoutes, { prefix: "/api/webhook-endpoints" });
+  await fastify.register(webhookRoutes, { prefix: "/api/webhooks" });
   await fastify.register(chatRoutes, { prefix: "/api/chat" });
   await fastify.register(scheduledDispatchTemplateRoutes, { prefix: "/api/scheduled-dispatch-templates" });
   await fastify.register(scheduledDispatchRoutes, { prefix: "/api/scheduled-dispatches" });
@@ -119,10 +125,14 @@ export async function buildServer() {
   const chatSocketServer = createChatSocketServer(fastify);
   const chatMediaCleanupTimer = startChatMediaCleanupJob();
   scheduledDispatchWorker.start();
+  webhookDispatchWorker.start();
+  integrationDispatchRetryWorker.start();
   fastify.addHook("onClose", async () => {
     chatRealtime.setEmitter(null);
     clearInterval(chatMediaCleanupTimer);
     scheduledDispatchWorker.stop();
+    webhookDispatchWorker.stop();
+    integrationDispatchRetryWorker.stop();
     chatSocketServer.close();
   });
 

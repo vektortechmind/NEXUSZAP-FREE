@@ -2,18 +2,18 @@ import type { IntegrationDashboardResponse } from "../dashboard/integrationDashb
 import { INTEGRATION_DOCUMENTATION_ROUTE } from "./integrationDocumentationContent";
 
 export type IntegrationWorkspaceSection = {
-  id: "credenciais" | "operacao";
+  id: "via-api" | "webhooks";
   label: string;
 };
 
 export const INTEGRATION_WORKSPACE_SECTIONS: IntegrationWorkspaceSection[] = [
   {
-    id: "credenciais",
-    label: "Credenciais",
+    id: "via-api",
+    label: "Via API",
   },
   {
-    id: "operacao",
-    label: "Operação",
+    id: "webhooks",
+    label: "Webhooks",
   },
 ];
 

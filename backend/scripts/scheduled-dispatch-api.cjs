@@ -153,17 +153,20 @@ function createApp(options = {}) {
   assert.equal(updateTemplateResponse.statusCode, 200, updateTemplateResponse.body);
   assert.equal(JSON.parse(updateTemplateResponse.body).template.contentType, "TEXT");
 
-  const invalidTemplateMediaResponse = await app.inject({
+  const dispatchMediaTemplateResponse = await app.inject({
     method: "POST",
     url: "/api/scheduled-dispatch-templates",
     payload: {
-      name: "Midia errada",
+      name: "Midia do disparo",
       contentType: "image",
-      body: "Nao deve aceitar",
+      body: "Deve aceitar midia ja enviada no disparo",
       mediaUrl: uploadedMedia.mediaUrl,
+      mediaFileName: uploadedMedia.fileName,
     },
   });
-  assert.equal(invalidTemplateMediaResponse.statusCode, 400, invalidTemplateMediaResponse.body);
+  assert.equal(dispatchMediaTemplateResponse.statusCode, 201, dispatchMediaTemplateResponse.body);
+  const dispatchMediaTemplate = JSON.parse(dispatchMediaTemplateResponse.body).template;
+  assert.equal(dispatchMediaTemplate.mediaUrl, uploadedMedia.mediaUrl);
 
   const invalidTemplateTextResponse = await app.inject({
     method: "POST",

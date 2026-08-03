@@ -18,6 +18,7 @@ import {
   normalizeScheduledDispatchDelay,
   normalizeScheduledDispatchPauseEveryCount,
   normalizeScheduledDispatchPhones,
+  resetScheduledDispatchDraftAfterSubmit,
   resolveScheduledDispatchDelayRange,
   resolveScheduledDispatchIso,
   resolveScheduledDispatchTargetLabel,
@@ -73,6 +74,48 @@ test("instance changes clear previous group selection and uploaded media", () =>
   assert.equal(next.groupDelayMaxSeconds, "0");
   assert.equal(next.pauseEveryCount, "0");
   assert.equal(next.pauseDurationSeconds, "0");
+});
+
+test("successful scheduled dispatch reset clears previous recipients and content", () => {
+  const submitted = {
+    ...createInitialScheduledDispatchDraft(new Date("2026-06-16T09:00:00.000Z")),
+    instanceId: "instance-a",
+    targetType: "group" as const,
+    phonesText: "5511999999999",
+    groupJids: ["120363000001@g.us", "120363000002@g.us"],
+    numberDelayMinSeconds: "80",
+    numberDelayMaxSeconds: "90",
+    groupDelayMinSeconds: "80",
+    groupDelayMaxSeconds: "90",
+    pauseEveryCount: "10",
+    pauseDurationSeconds: "120",
+    contentType: "image" as const,
+    body: "Mensagem enviada",
+    mediaUrl: "/api/scheduled-dispatches/media/instance-a/media-a/banner.png",
+    mediaFileName: "banner.png",
+    buttons: [{ text: "Abrir", url: "https://example.com" }],
+    deliveryMode: "immediate" as const,
+  };
+
+  const next = resetScheduledDispatchDraftAfterSubmit(submitted, new Date("2026-06-16T10:00:00.000Z"));
+
+  assert.equal(next.instanceId, "instance-a");
+  assert.equal(next.targetType, "group");
+  assert.equal(next.phonesText, "");
+  assert.deepEqual(next.groupJids, []);
+  assert.equal(next.numberDelayMinSeconds, "0");
+  assert.equal(next.numberDelayMaxSeconds, "0");
+  assert.equal(next.groupDelayMinSeconds, "0");
+  assert.equal(next.groupDelayMaxSeconds, "0");
+  assert.equal(next.pauseEveryCount, "0");
+  assert.equal(next.pauseDurationSeconds, "0");
+  assert.equal(next.contentType, "text");
+  assert.equal(next.body, "");
+  assert.equal(next.mediaUrl, "");
+  assert.equal(next.mediaFileName, "");
+  assert.deepEqual(next.buttons, []);
+  assert.equal(next.deliveryMode, "scheduled");
+  assert.equal(next.scheduledAt, "2026-06-16T07:15");
 });
 
 test("phone parsing removes separators and duplicates", () => {
@@ -156,6 +199,26 @@ test("scheduled dispatch template payload serializes current content snapshot", 
     mediaUrl: null,
     mediaFileName: null,
     buttons: [{ text: "Abrir", url: "https://example.com/oferta" }],
+  });
+});
+
+test("scheduled dispatch template payload keeps current dispatch media", () => {
+  const draft = {
+    ...createInitialScheduledDispatchDraft(new Date("2026-06-16T09:00:00.000Z")),
+    contentType: "image" as const,
+    body: "  Legenda com midia  ",
+    mediaUrl: "/api/scheduled-dispatches/media/instance-a/media-a/banner.png",
+    mediaFileName: "banner.png",
+    buttons: [],
+  };
+
+  assert.deepEqual(buildScheduledDispatchTemplatePayload(draft, " Template Midia "), {
+    name: "Template Midia",
+    contentType: "image",
+    body: "Legenda com midia",
+    mediaUrl: "/api/scheduled-dispatches/media/instance-a/media-a/banner.png",
+    mediaFileName: "banner.png",
+    buttons: [],
   });
 });
 
@@ -321,7 +384,7 @@ test("scheduled dispatch page keeps multi-target composer, group selection, and 
   assert.match(source, /instance\.status === "CONNECTED"/);
   assert.match(source, /Conecte uma instancia WhatsApp antes de criar disparos\./);
   assert.match(source, /api\.get<TemplateListResponse>\("\/scheduled-dispatch-templates"\)/);
-  assert.match(source, /api\.post<UploadMediaResponse>\("\/scheduled-dispatch-templates\/media", form\)/);
+  assert.doesNotMatch(source, /api\.post<UploadMediaResponse>\("\/scheduled-dispatch-templates\/media", form\)/);
   assert.match(source, /api\.post<TemplateMutationResponse>\("\/scheduled-dispatch-templates", payload\)/);
   assert.match(source, /api\.patch<TemplateMutationResponse>\(`\/scheduled-dispatch-templates\/\$\{selectedTemplateId\}`, payload\)/);
   assert.match(source, /api\.delete\(`\/scheduled-dispatch-templates\/\$\{selectedTemplateId\}`\)/);
@@ -351,7 +414,8 @@ test("scheduled dispatch page keeps multi-target composer, group selection, and 
   assert.match(source, /Templates globais/);
   assert.match(source, /Aplicar template/);
   assert.match(source, /Salvar como template/);
-  assert.match(source, /Midia de template/);
+  assert.match(source, /Salvar como template guarda o conteudo atual do disparo, incluindo mensagem, midia e botoes\./);
+  assert.doesNotMatch(source, /Midia de template/);
   assert.match(source, /Delay aleatorio de numero \(s\)/);
   assert.match(source, /Delay aleatorio ate numero \(s\)/);
   assert.match(source, /Delay aleatorio de grupo \(s\)/);
@@ -364,7 +428,8 @@ test("scheduled dispatch page keeps multi-target composer, group selection, and 
   assert.match(source, /Cancelar todos os disparos pendentes desta campanha\?/);
   assert.match(source, /Cancelar campanha/);
   assert.match(source, /Campanha \{dispatch\.campaignId\.slice\(0, 8\)\}/);
-  assert.match(source, /Midia opcional/);
+  assert.match(source, /Midia da mensagem/);
+  assert.match(source, /Ao salvar como template, esta midia vai junto\./);
   assert.match(source, /accept="image\/\*,video\/\*"/);
   assert.match(source, /Adicionar midia/);
   assert.match(source, /Remover midia/);
@@ -373,6 +438,8 @@ test("scheduled dispatch page keeps multi-target composer, group selection, and 
   assert.match(source, /Criar envio imediato/);
   assert.match(source, /Salvar disparo agendado/);
   assert.match(source, /Historico operacional/);
+  assert.doesNotMatch(source, /\{dispatch\.body\}/);
+  assert.doesNotMatch(source, /\$\{dispatch\.id\}-button-\$\{index\}/);
   assert.match(source, /Cancelar job/);
   assert.match(source, /Limpar historico/);
   assert.match(source, /video src=\{draft\.mediaUrl\} className=.*controls/s);

@@ -145,6 +145,14 @@ export function createInitialScheduledDispatchDraft(now = new Date()): Scheduled
   };
 }
 
+export function resetScheduledDispatchDraftAfterSubmit(current: ScheduledDispatchDraft, now = new Date()): ScheduledDispatchDraft {
+  return {
+    ...createInitialScheduledDispatchDraft(now),
+    instanceId: current.instanceId,
+    targetType: current.targetType,
+  };
+}
+
 export function formatDateTimeLocal(value: Date) {
   const offsetMs = value.getTimezoneOffset() * 60_000;
   return new Date(value.getTime() - offsetMs).toISOString().slice(0, 16);

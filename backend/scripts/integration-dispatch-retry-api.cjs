@@ -8,7 +8,7 @@ process.env.ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "local-test-password"
 process.env.PORT = process.env.PORT || "0";
 process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || Buffer.alloc(32, 9).toString("base64");
 
-require("ts-node/register");
+require("ts-node/register/transpile-only");
 
 const assert = require("assert");
 const { createIntegrationDispatchRetryWorker } = require("../src/services/integrations/integrationDispatchRetry.service.ts");

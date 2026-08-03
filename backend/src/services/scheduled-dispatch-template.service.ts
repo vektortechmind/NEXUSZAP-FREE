@@ -1,5 +1,6 @@
 import { type ScheduledDispatchContentType, type ScheduledDispatchTemplate } from "@prisma/client";
 import { prisma } from "../database/prisma";
+import { isScheduledDispatchMediaUrl } from "./scheduled-dispatch.mediaStorage";
 import { isScheduledDispatchTemplateMediaUrl } from "./scheduled-dispatch-template.mediaStorage";
 
 export type ScheduledDispatchTemplateRecord = ScheduledDispatchTemplate;
@@ -165,8 +166,8 @@ function normalizeTemplateInput(input: ScheduledDispatchTemplateInput) {
     throw new ScheduledDispatchTemplateValidationError("Template com midia exige mediaUrl.");
   }
 
-  if (mediaUrl && !isScheduledDispatchTemplateMediaUrl(mediaUrl)) {
-    throw new ScheduledDispatchTemplateValidationError("mediaUrl deve apontar para midia de template.");
+  if (mediaUrl && !isScheduledDispatchTemplateMediaUrl(mediaUrl) && !isScheduledDispatchMediaUrl(mediaUrl)) {
+    throw new ScheduledDispatchTemplateValidationError("mediaUrl deve apontar para midia local de disparo ou template.");
   }
 
   return {

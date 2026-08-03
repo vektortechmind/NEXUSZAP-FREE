@@ -6,6 +6,7 @@ const CSRF_HEADER_NAME = "x-csrf-token";
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const CSRF_EXEMPT_PATHS = new Set(["/api/auth/login", "/api/auth/change-password", "/api/setup/docker", "/api/setup/admin", "/api/integrations/events"]);
 const ORIGIN_GUARD_EXEMPT_PATHS = new Set(["/api/integrations/events"]);
+const WEBHOOK_PUBLIC_PATH_PREFIX = "/api/webhooks/";
 
 export const csrfCookieName = CSRF_COOKIE_NAME;
 export const csrfHeaderName = CSRF_HEADER_NAME;
@@ -34,11 +35,13 @@ function isMutatingRequest(request: FastifyRequest): boolean {
 }
 
 function isCsrfExempt(request: FastifyRequest): boolean {
-  return CSRF_EXEMPT_PATHS.has(requestPath(request));
+  const path = requestPath(request);
+  return CSRF_EXEMPT_PATHS.has(path) || path.startsWith(WEBHOOK_PUBLIC_PATH_PREFIX);
 }
 
 function isOriginGuardExempt(request: FastifyRequest): boolean {
-  return ORIGIN_GUARD_EXEMPT_PATHS.has(requestPath(request));
+  const path = requestPath(request);
+  return ORIGIN_GUARD_EXEMPT_PATHS.has(path) || path.startsWith(WEBHOOK_PUBLIC_PATH_PREFIX);
 }
 
 function sameOriginFromRequest(request: FastifyRequest): string | null {

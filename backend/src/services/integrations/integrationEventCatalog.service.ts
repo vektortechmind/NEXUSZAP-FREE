@@ -423,6 +423,10 @@ function normalizeCustomMessageText(value: unknown, fieldName: string): string {
   return normalized;
 }
 
+export function normalizeIntegrationCustomMessageBody(value: unknown, fieldName = "message.body"): string {
+  return normalizeCustomMessageText(value, fieldName);
+}
+
 function normalizeCtaUrlButton(value: unknown): IntegrationNormalizedCtaUrlButton {
   const config = asRecord(value);
   if (!config) {
