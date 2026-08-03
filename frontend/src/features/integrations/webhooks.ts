@@ -16,6 +16,15 @@ export type WebhookEventSetting = {
   defaultTemplateBody: string;
   templateBody: string;
   templateVariables: readonly string[];
+  extraMessages: WebhookEventExtraMessage[];
+};
+
+export type WebhookEventExtraMessage = {
+  id: string;
+  body: string;
+  position: number;
+  delaySeconds: number;
+  enabled: boolean;
 };
 
 export type WebhookEndpoint = {

@@ -58,6 +58,9 @@ type IntegrationWorkspacePageProps = {
   onUpdateWebhookEventInstance: (webhookId: string, eventSlug: string, instanceId: string | null) => void;
   onSaveWebhookTemplate: (webhookId: string, eventSlug: string) => void;
   onRestoreWebhookTemplate: (webhookId: string, eventSlug: string) => void;
+  onCreateWebhookExtraMessage: (webhookId: string, eventSlug: string, body: string) => void;
+  onDeleteWebhookExtraMessage: (webhookId: string, eventSlug: string, messageId: string) => void;
+  onUpdateWebhookExtraMessage: (webhookId: string, eventSlug: string, messageId: string, input: { body?: string; delaySeconds?: number; enabled?: boolean }) => void;
   onEnableWebhook: (webhookId: string) => void;
   onDisableWebhook: (webhookId: string) => void;
   onRotateWebhookToken: (webhookId: string) => void;
@@ -109,6 +112,9 @@ export function IntegrationWorkspacePage({
   onUpdateWebhookEventInstance,
   onSaveWebhookTemplate,
   onRestoreWebhookTemplate,
+  onCreateWebhookExtraMessage,
+  onDeleteWebhookExtraMessage,
+  onUpdateWebhookExtraMessage,
   onEnableWebhook,
   onDisableWebhook,
   onRotateWebhookToken,
@@ -251,6 +257,9 @@ export function IntegrationWorkspacePage({
             onUpdateEventInstance={onUpdateWebhookEventInstance}
             onSaveTemplate={onSaveWebhookTemplate}
             onRestoreTemplate={onRestoreWebhookTemplate}
+            onCreateExtraMessage={onCreateWebhookExtraMessage}
+            onDeleteExtraMessage={onDeleteWebhookExtraMessage}
+            onUpdateExtraMessage={onUpdateWebhookExtraMessage}
             onToggleWebhook={onToggleWebhook}
             onRefreshActivity={onRefreshWebhookActivity}
             onEnable={onEnableWebhook}

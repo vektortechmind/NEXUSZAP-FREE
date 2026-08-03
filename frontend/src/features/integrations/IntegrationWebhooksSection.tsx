@@ -60,6 +60,9 @@ type IntegrationWebhooksSectionProps = {
   onUpdateEventInstance: (webhookId: string, eventSlug: string, instanceId: string | null) => void;
   onSaveTemplate: (webhookId: string, eventSlug: string) => void;
   onRestoreTemplate: (webhookId: string, eventSlug: string) => void;
+  onCreateExtraMessage: (webhookId: string, eventSlug: string, body: string) => void;
+  onDeleteExtraMessage: (webhookId: string, eventSlug: string, messageId: string) => void;
+  onUpdateExtraMessage: (webhookId: string, eventSlug: string, messageId: string, input: { body?: string; delaySeconds?: number; enabled?: boolean }) => void;
   onToggleWebhook: (webhookId: string) => void;
   onRefreshActivity: (webhookId: string) => void;
   onEnable: (webhookId: string) => void;
@@ -303,6 +306,9 @@ export function IntegrationWebhooksSection({
   onUpdateEventInstance,
   onSaveTemplate,
   onRestoreTemplate,
+  onCreateExtraMessage,
+  onDeleteExtraMessage,
+  onUpdateExtraMessage,
   onToggleWebhook,
   onRefreshActivity,
   onEnable,
@@ -598,6 +604,26 @@ export function IntegrationWebhooksSection({
                                     </div>
                                   </div>
                                 ) : null}
+                                <div className="border-t border-slate-200 bg-slate-50/70 px-3 py-3 dark:border-slate-800 dark:bg-slate-950/35">
+                                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Mensagens extras após o evento</p>
+                                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">O texto principal é enviado primeiro; as extras seguem a ordem configurada.</p>
+                                  <div className="mt-2 space-y-2">
+                                    {eventSetting.extraMessages.map((message) => (
+                                      <div key={message.id} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+                                        <span className="font-mono text-xs text-slate-500">{message.position}.</span>
+                                        <p className="min-w-0 flex-1 truncate text-slate-800 dark:text-slate-100">{message.body}</p>
+                                        <label className="flex items-center gap-1 text-xs text-slate-500"><input type="checkbox" checked={message.enabled} onChange={(event) => onUpdateExtraMessage(webhook.id, eventSetting.eventSlug, message.id, { enabled: event.target.checked })} /> Ativa</label>
+                                        <input className="h-7 w-16 rounded border border-slate-300 bg-white px-1 text-center font-mono text-xs dark:border-slate-700 dark:bg-slate-950" type="number" min="0" value={message.delaySeconds} onChange={(event) => onUpdateExtraMessage(webhook.id, eventSetting.eventSlug, message.id, { delaySeconds: Math.max(0, Number(event.target.value) || 0) })} aria-label="Delay da mensagem extra em segundos" />
+                                        <Button variant="ghost" size="sm" onClick={() => { const body = window.prompt("Editar mensagem extra:", message.body); if (body?.trim() && body !== message.body) onUpdateExtraMessage(webhook.id, eventSetting.eventSlug, message.id, { body }); }} aria-label="Editar mensagem extra"><Edit3 className="h-4 w-4" aria-hidden="true" /></Button>
+                                        <Button variant="ghost" size="sm" onClick={() => onDeleteExtraMessage(webhook.id, eventSetting.eventSlug, message.id)} aria-label="Excluir mensagem extra"><Trash2 className="h-4 w-4" aria-hidden="true" /></Button>
+                                      </div>
+                                    ))}
+                                  </div>
+                                  <button type="button" onClick={() => {
+                                    const body = window.prompt("Texto da mensagem extra (aceita as mesmas variáveis do template):");
+                                    if (body?.trim()) onCreateExtraMessage(webhook.id, eventSetting.eventSlug, body);
+                                  }} className="mt-2 text-xs font-semibold text-emerald-700 transition hover:text-emerald-600 dark:text-emerald-400">+ Adicionar mensagem extra</button>
+                                </div>
                               </div>
                             );
                           })}

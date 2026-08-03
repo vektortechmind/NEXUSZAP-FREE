@@ -87,6 +87,11 @@ function createHarness() {
           eventSetting("webhook-immediate", "pedido_pago", {
             customTemplateBody: "Olá {nome_cliente}, aprovado.",
             useDefaultTemplate: false,
+            extraMessages: [
+              { id: "extra-second", body: "Segundo aviso", position: 2, delaySeconds: 0, enabled: true },
+              { id: "extra-first", body: "Primeiro aviso", position: 1, delaySeconds: 0, enabled: true },
+              { id: "extra-disabled", body: "Ignorar", position: 3, delaySeconds: 0, enabled: false },
+            ],
           }),
           eventSetting("webhook-immediate", "pedido_cancelado", { enabled: false }),
         ],
@@ -172,6 +177,7 @@ async function runServiceScenarios() {
   assert.equal(harness.dispatchCalls.length, 1);
   assert.equal(harness.dispatchCalls[0].instanceId, "webhook-immediate-instance", "instancia deve vir do webhook");
   assert.deepEqual(harness.dispatchCalls[0].payload.message, { body: "Olá {nome_cliente}, aprovado." }, "template customizado deve virar somente message.body");
+  assert.deepEqual(harness.dispatchCalls[0].extraMessages.map((item) => item.id), ["extra-second", "extra-first", "extra-disabled"], "extras devem chegar ao runtime após o payload principal; o runtime ordena o envio");
 
   await assert.rejects(
     () => harness.service.receive({

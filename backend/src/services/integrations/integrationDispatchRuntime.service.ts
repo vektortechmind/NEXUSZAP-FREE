@@ -132,6 +132,15 @@ export type IntegrationDispatchServiceDeps = {
   socketLookup?: (instanceId: string) => WASocket | null;
   imageDownloader?: (imageUrl: string) => Promise<IntegrationDownloadedImageAsset>;
   documentDownloader?: (documentUrl: string) => Promise<IntegrationDownloadedDocumentAsset>;
+  wait?: (milliseconds: number) => Promise<void>;
+};
+
+export type IntegrationSupplementalMessage = {
+  id: string;
+  body: string;
+  position: number;
+  delaySeconds: number;
+  enabled: boolean;
 };
 
 const integrationEventCatalogServiceBridge = {
@@ -441,6 +450,43 @@ export function createIntegrationDispatchRuntimeService(deps: IntegrationDispatc
   const socketLookup = deps.socketLookup ?? ((instanceId: string) => InstanceManager.get(instanceId));
   const imageDownloader = deps.imageDownloader ?? downloadIntegrationImageAsset;
   const documentDownloader = deps.documentDownloader ?? downloadIntegrationDocumentAsset;
+  const wait = deps.wait ?? ((milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds)));
+
+  function renderSupplementalBody(body: string, context: IntegrationNormalizedEventContext): string {
+    const order = context.raw.order && typeof context.raw.order === "object" ? context.raw.order as Record<string, unknown> : {};
+    const access = context.access ?? {};
+    const accessValue = (key: string) => typeof access[key] === "string" ? access[key] : null;
+    const values: Record<string, string | null> = {
+      nome_cliente: context.name, cliente_nome: context.name, email_cliente: context.email, telefone_cliente: context.phone,
+      nome_produto: context.productName, produto_nome: context.productName, valor: context.total, moeda: null,
+      id_pedido: typeof order.id === "string" || typeof order.id === "number" ? String(order.id) : null,
+      status_pedido: null, link_checkout: context.checkoutLink, link_acesso: accessValue("url"), usuario_acesso: accessValue("username"), login_acesso: accessValue("login"),
+      email_acesso: accessValue("email"), senha_acesso: accessValue("password") ?? accessValue("temporaryPassword"), plataforma_acesso: accessValue("platform"), instrucoes_acesso: accessValue("instructions"), acesso_expira_em: accessValue("expiresAt"),
+      pix: context.pixCopyPaste, boleto_vencimento: context.boletoExpire, boleto_linha_digitavel: context.boletoBarcode, boleto_link: context.boletoUrl,
+    };
+    return body.replace(/\{([a-z_]+)\}/g, (token, key: string) => values[key] ?? token);
+  }
+
+  async function dispatchSupplementalMessages(input: { ingressLogId?: string | null; credentialId?: string | null; instanceId: string; eventSlug: string; dedupKey?: string | null; payload: Record<string, unknown>; messages: readonly IntegrationSupplementalMessage[] }) {
+    const context = eventCatalogService.normalizeEventContext(input.eventSlug, input.payload) as IntegrationNormalizedEventContext;
+    const instance = await instanceLookup(input.instanceId);
+    const sock = instance?.status === "CONNECTED" ? socketLookup(input.instanceId) : null;
+    if (!context.recipientJid || !sock) return [];
+    const whatsappLookup = await lookupWhatsappRecipient(sock, context.recipientJid);
+    const recipientJid = resolveEffectiveRecipientJid(context.recipientJid, whatsappLookup);
+    const logs = [];
+    for (const message of [...input.messages].filter((item) => item.enabled).sort((left, right) => left.position - right.position)) {
+      const dispatchLog = await logService.persistLog({ ingressLogId: input.ingressLogId ?? null, credentialId: input.credentialId ?? null, instanceId: input.instanceId, eventSlug: input.eventSlug, dedupKey: input.dedupKey ?? null, recipientJid, dispatchStatus: INTEGRATION_DISPATCH_STATUS.PENDING_RUNTIME, retryAttemptCount: 1, payloadSummary: { eventSlug: input.eventSlug, supplementalMessageId: message.id, position: message.position } });
+      try {
+        if (message.delaySeconds > 0) await wait(message.delaySeconds * 1000);
+        const sent = await sock.sendMessage(recipientJid, { text: renderSupplementalBody(message.body, context) });
+        logs.push(await logService.updateLog(dispatchLog.id, { dispatchStatus: INTEGRATION_DISPATCH_STATUS.SENT, messageType: "text", providerMessageId: extractProviderMessageId(sent as WAMessage | null | undefined), retryable: false, payloadSummary: { eventSlug: input.eventSlug, supplementalMessageId: message.id, position: message.position } }));
+      } catch (error) {
+        logs.push(await logService.updateLog(dispatchLog.id, { dispatchStatus: INTEGRATION_DISPATCH_STATUS.ERROR, failureCode: "INTEGRATION_SUPPLEMENTAL_MESSAGE_SEND_FAILED", retryable: false, payloadSummary: { eventSlug: input.eventSlug, supplementalMessageId: message.id, position: message.position, error: buildIntegrationProviderSendErrorSummary(error) } }));
+      }
+    }
+    return logs;
+  }
 
   async function executeDispatch(input: {
     dispatchLog: IntegrationDispatchLogRecord;
@@ -667,6 +713,7 @@ export function createIntegrationDispatchRuntimeService(deps: IntegrationDispatc
       eventSlug: string;
       dedupKey?: string | null;
       payload: Record<string, unknown>;
+      extraMessages?: readonly IntegrationSupplementalMessage[];
     }) {
       const context = eventCatalogService.normalizeEventContext(input.eventSlug, input.payload) as IntegrationNormalizedEventContext;
       const dispatchLog = await logService.persistLog({
@@ -681,13 +728,17 @@ export function createIntegrationDispatchRuntimeService(deps: IntegrationDispatc
         payloadSummary: { eventSlug: input.eventSlug },
       });
 
-      return executeDispatch({
+      const result = await executeDispatch({
         dispatchLog,
         instanceId: input.instanceId,
         eventSlug: input.eventSlug,
         payload: input.payload,
         attemptCount: 1,
       });
+      const supplementalDispatchLogs = input.extraMessages?.length
+        ? await dispatchSupplementalMessages({ ...input, messages: input.extraMessages })
+        : [];
+      return { ...result, supplementalDispatchLogs };
     },
     async retryDispatch(input: {
       dispatchLog: IntegrationDispatchLogRecord;

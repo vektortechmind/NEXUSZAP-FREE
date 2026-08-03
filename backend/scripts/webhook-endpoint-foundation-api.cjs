@@ -296,6 +296,27 @@ async function runServiceScenarios() {
   assert.equal(restoredPaidSetting.customTemplateBody, null);
   assert.equal(restoredPaidSetting.templateBody, restoredPaidSetting.defaultTemplateBody);
 
+  const withExtra = await service.createEventExtraMessage({
+    id: created.id,
+    eventSlug: "pix_gerado",
+    body: "Lembrete para {nome_cliente}: pague seu PIX.",
+    delaySeconds: 15,
+    appUrl,
+  });
+  const extra = withExtra.eventSettings.find((item) => item.eventSlug === "pix_gerado").extraMessages[0];
+  assert.equal(extra.position, 1, "a primeira mensagem extra deve receber a primeira posição");
+  assert.equal(extra.delaySeconds, 15);
+
+  const updatedExtra = await service.updateEventExtraMessage({ id: created.id, eventSlug: "pix_gerado", messageId: extra.id, enabled: false, appUrl });
+  assert.equal(updatedExtra.eventSettings.find((item) => item.eventSlug === "pix_gerado").extraMessages[0].enabled, false);
+  const withoutExtra = await service.deleteEventExtraMessage({ id: created.id, eventSlug: "pix_gerado", messageId: extra.id, appUrl });
+  assert.equal(withoutExtra.eventSettings.find((item) => item.eventSlug === "pix_gerado").extraMessages.length, 0);
+
+  await assert.rejects(
+    () => service.createEventExtraMessage({ id: created.id, eventSlug: "pix_gerado", body: "undefined", appUrl }),
+    (error) => error.code === "INTEGRATION_CUSTOM_MESSAGE_INVALID",
+  );
+
   await assert.rejects(
     () => service.createEndpoint({ name: "Telegram", instanceId: "telegram", appUrl }),
     (error) => error instanceof WebhookEndpointInstanceNotFoundError,

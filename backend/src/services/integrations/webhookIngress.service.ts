@@ -226,6 +226,7 @@ export function createPrismaWebhookIngressStore(db: PrismaClient = prisma): Webh
               delaySeconds: true,
               useDefaultTemplate: true,
               customTemplateBody: true,
+              extraMessages: { select: { id: true, body: true, position: true, delaySeconds: true, enabled: true }, orderBy: { position: "asc" } },
               createdAt: true,
               updatedAt: true,
               instance: {
@@ -261,6 +262,7 @@ export function createPrismaWebhookIngressStore(db: PrismaClient = prisma): Webh
               delaySeconds: true,
               useDefaultTemplate: true,
               customTemplateBody: true,
+              extraMessages: { select: { id: true, body: true, position: true, delaySeconds: true, enabled: true }, orderBy: { position: "asc" } },
               createdAt: true,
               updatedAt: true,
               instance: {
@@ -551,6 +553,7 @@ export function createWebhookIngressService(deps: WebhookIngressDeps = {}) {
           eventSlug: context.eventSlug,
           dedupKey,
           payload: runtimePayload,
+          extraMessages: setting.extraMessages ?? [],
         });
         return {
           status: "accepted" as const,
@@ -577,6 +580,8 @@ export function createWebhookIngressService(deps: WebhookIngressDeps = {}) {
     async dispatchJob(job: WebhookDispatchJobRecord) {
       const payload = parseWebhookJobPayload(job.payloadJson);
       try {
+        const webhook = await store.findWebhookById(job.webhookId);
+        const setting = webhook ? findEventSetting(webhook, job.eventSlug as SupportedIntegrationEventSlug) : null;
         const result = await dispatchRuntimeService.dispatchEvent({
           ingressLogId: job.ingressLogId,
           credentialId: null,
@@ -584,6 +589,7 @@ export function createWebhookIngressService(deps: WebhookIngressDeps = {}) {
           eventSlug: job.eventSlug,
           dedupKey: job.dedupKey,
           payload,
+          extraMessages: setting?.extraMessages ?? [],
         });
         await store.markJobSent({
           id: job.id,

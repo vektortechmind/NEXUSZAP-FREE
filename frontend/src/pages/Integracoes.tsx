@@ -496,6 +496,47 @@ export function Integracoes() {
     }
   }, [addToast, replaceWebhookInWorkspace]);
 
+  const createWebhookExtraMessage = useCallback(async (webhookId: string, eventSlug: string, body: string) => {
+    const templateKey = `${webhookId}:${eventSlug}`;
+    setWebhookActionLoading(`extra-message:${templateKey}`);
+    try {
+      const response = await api.post<WebhookEndpoint>(`/webhook-endpoints/${webhookId}/events/${eventSlug}/extra-messages`, { body });
+      replaceWebhookInWorkspace(response.data);
+      addToast("Mensagem extra adicionada", "success");
+    } catch {
+      addToast("Erro ao adicionar mensagem extra", "error");
+    } finally {
+      setWebhookActionLoading(null);
+    }
+  }, [addToast, replaceWebhookInWorkspace]);
+
+  const deleteWebhookExtraMessage = useCallback(async (webhookId: string, eventSlug: string, messageId: string) => {
+    const templateKey = `${webhookId}:${eventSlug}`;
+    setWebhookActionLoading(`extra-message:${templateKey}`);
+    try {
+      const response = await api.delete<WebhookEndpoint>(`/webhook-endpoints/${webhookId}/events/${eventSlug}/extra-messages/${messageId}`);
+      replaceWebhookInWorkspace(response.data);
+      addToast("Mensagem extra excluída", "success");
+    } catch {
+      addToast("Erro ao excluir mensagem extra", "error");
+    } finally {
+      setWebhookActionLoading(null);
+    }
+  }, [addToast, replaceWebhookInWorkspace]);
+
+  const updateWebhookExtraMessage = useCallback(async (webhookId: string, eventSlug: string, messageId: string, input: { body?: string; delaySeconds?: number; enabled?: boolean }) => {
+    const templateKey = `${webhookId}:${eventSlug}`;
+    setWebhookActionLoading(`extra-message:${templateKey}`);
+    try {
+      const response = await api.patch<WebhookEndpoint>(`/webhook-endpoints/${webhookId}/events/${eventSlug}/extra-messages/${messageId}`, input);
+      replaceWebhookInWorkspace(response.data);
+    } catch {
+      addToast("Erro ao atualizar mensagem extra", "error");
+    } finally {
+      setWebhookActionLoading(null);
+    }
+  }, [addToast, replaceWebhookInWorkspace]);
+
   if (loading && !overview) {
     return <IntegracoesSkeleton />;
   }
@@ -543,6 +584,9 @@ export function Integracoes() {
       onUpdateWebhookEventInstance={(webhookId, eventSlug, instanceId) => void updateWebhookEventInstance(webhookId, eventSlug, instanceId)}
       onSaveWebhookTemplate={(webhookId, eventSlug) => void saveWebhookTemplate(webhookId, eventSlug)}
       onRestoreWebhookTemplate={(webhookId, eventSlug) => void restoreWebhookTemplate(webhookId, eventSlug)}
+      onCreateWebhookExtraMessage={(webhookId, eventSlug, body) => void createWebhookExtraMessage(webhookId, eventSlug, body)}
+      onDeleteWebhookExtraMessage={(webhookId, eventSlug, messageId) => void deleteWebhookExtraMessage(webhookId, eventSlug, messageId)}
+      onUpdateWebhookExtraMessage={(webhookId, eventSlug, messageId, input) => void updateWebhookExtraMessage(webhookId, eventSlug, messageId, input)}
       onEnableWebhook={(webhookId) => void submitWebhookStatusAction(webhookId, "enable")}
       onDisableWebhook={(webhookId) => void submitWebhookStatusAction(webhookId, "disable")}
       onRotateWebhookToken={(webhookId) => void rotateWebhookToken(webhookId)}

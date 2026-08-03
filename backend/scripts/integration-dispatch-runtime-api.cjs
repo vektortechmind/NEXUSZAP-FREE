@@ -78,6 +78,7 @@ function createDispatchService(options = {}) {
     imageDownloader: options.imageDownloader ?? (async () => ({ buffer: Buffer.from("image-data"), mimeType: "image/jpeg" })),
     documentDownloader: options.documentDownloader ?? (async () => ({ buffer: Buffer.from("document-data"), mimeType: "application/pdf" })),
     templateService: options.templateService,
+    wait: options.wait,
   });
 
   return { service, store, sentPayloads, sock };
@@ -189,6 +190,29 @@ function createDispatchService(options = {}) {
     assert.equal(Array.from(store.logs.values())[0].payloadSummaryJson.includes('"linkUrl":"https://checkout.example.com/c/123"'), true);
     assert.equal(Array.from(store.logs.values())[0].payloadSummaryJson.includes('"ctaButtonFormat"'), false);
     assert.equal(Array.from(store.logs.values())[0].payloadSummaryJson.includes('"ctaProtocolTrace"'), false);
+  }
+
+  {
+    const sentPayloads = [];
+    const waits = [];
+    const { service, store } = createDispatchService({ sentPayloads, wait: async (milliseconds) => { waits.push(milliseconds); } });
+    const result = await service.dispatchEvent({
+      instanceId: "instance-a",
+      eventSlug: "pedido_pago",
+      dedupKey: "evt-supplemental-messages",
+      payload: createBasePayload(),
+      extraMessages: [
+        { id: "extra-2", body: "Segundo {nome_cliente}", position: 2, delaySeconds: 3, enabled: true },
+        { id: "extra-disabled", body: "Ignorar", position: 3, delaySeconds: 0, enabled: false },
+        { id: "extra-1", body: "Primeiro {nome_cliente}", position: 1, delaySeconds: 0, enabled: true },
+      ],
+    });
+    assert.equal(sentPayloads.length, 3, "principal e duas extras ativas devem ser enviadas");
+    assert.equal(sentPayloads[1].content.text, "Primeiro Maria");
+    assert.equal(sentPayloads[2].content.text, "Segundo Maria");
+    assert.deepEqual(waits, [3000]);
+    assert.equal(result.supplementalDispatchLogs.length, 2);
+    assert.equal(Array.from(store.logs.values()).length, 3, "cada extra deve registrar auditoria independente");
   }
 
   {

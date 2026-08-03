@@ -6,6 +6,7 @@ import { readConfiguredAppUrl } from "../services/setup.service";
 import { InvalidIntegrationCustomMessageError } from "../services/integrations/integrationEventCatalog.service";
 import {
   InvalidWebhookEndpointInputError,
+  WebhookEventExtraMessageNotFoundError,
   WebhookEventSettingNotFoundError,
   WebhookEndpointInstanceNotFoundError,
   WebhookEndpointNotFoundError,
@@ -17,7 +18,7 @@ type WebhookEndpointRouteDeps = {
   service?: Pick<
     typeof webhookEndpointService,
     "listEndpoints" | "getEndpoint" | "createEndpoint" | "updateEndpoint" | "enableEndpoint" | "disableEndpoint" | "deleteEndpoint"
-    | "rotateEndpoint" | "updateEventSetting" | "updateEventTemplate" | "restoreEventTemplate" | "listEndpointActivity"
+    | "rotateEndpoint" | "updateEventSetting" | "updateEventTemplate" | "restoreEventTemplate" | "createEventExtraMessage" | "updateEventExtraMessage" | "deleteEventExtraMessage" | "listEndpointActivity"
   >;
   preValidationHook?: preValidationHookHandler;
   getAppUrl?: () => string | null | undefined;
@@ -29,6 +30,10 @@ const paramsSchema = z.object({
 
 const eventParamsSchema = paramsSchema.extend({
   eventSlug: z.string().trim().min(1).max(120),
+});
+
+const extraMessageParamsSchema = eventParamsSchema.extend({
+  messageId: z.string().trim().min(1).max(191),
 });
 
 const activityQuerySchema = z.object({
@@ -54,6 +59,16 @@ const templateBodySchema = z.object({
   body: z.string().min(1).max(4000),
 });
 
+const createExtraMessageBodySchema = z.object({
+  body: z.string().min(1).max(4000),
+  delaySeconds: z.number().int().min(0).max(86400).optional(),
+  enabled: z.boolean().optional(),
+});
+
+const updateExtraMessageBodySchema = createExtraMessageBodySchema.partial().refine((value) => value.body !== undefined || value.delaySeconds !== undefined || value.enabled !== undefined, {
+  message: "Informe body, delaySeconds ou enabled para atualizar a mensagem extra.",
+});
+
 const eventSettingBodySchema = z.object({
   enabled: z.boolean().optional(),
   delaySeconds: z.number().int().min(0).optional(),
@@ -67,6 +82,7 @@ function sendMappedError(reply: { status: (statusCode: number) => { send: (paylo
     error instanceof WebhookEndpointNotFoundError
     || error instanceof WebhookEndpointInstanceNotFoundError
     || error instanceof WebhookEventSettingNotFoundError
+    || error instanceof WebhookEventExtraMessageNotFoundError
     || error instanceof InvalidWebhookEndpointInputError
     || error instanceof InvalidWebhookProviderPresetError
     || error instanceof InvalidIntegrationCustomMessageError
@@ -237,6 +253,35 @@ export function createWebhookEndpointRoutes(deps: WebhookEndpointRouteDeps = {})
           appUrl: getAppUrl(),
         });
         return reply.send(endpoint);
+      } catch (error) {
+        return sendMappedError(reply, error);
+      }
+    });
+
+    fastify.post("/:id/events/:eventSlug/extra-messages", async (request, reply) => {
+      try {
+        const { id, eventSlug } = eventParamsSchema.parse(request.params);
+        const body = createExtraMessageBodySchema.parse(request.body);
+        return reply.status(201).send(await service.createEventExtraMessage({ id, eventSlug, body: body.body, delaySeconds: body.delaySeconds, enabled: body.enabled, appUrl: getAppUrl() }));
+      } catch (error) {
+        return sendMappedError(reply, error);
+      }
+    });
+
+    fastify.patch("/:id/events/:eventSlug/extra-messages/:messageId", async (request, reply) => {
+      try {
+        const { id, eventSlug, messageId } = extraMessageParamsSchema.parse(request.params);
+        const body = updateExtraMessageBodySchema.parse(request.body);
+        return reply.send(await service.updateEventExtraMessage({ id, eventSlug, messageId, ...body, appUrl: getAppUrl() }));
+      } catch (error) {
+        return sendMappedError(reply, error);
+      }
+    });
+
+    fastify.delete("/:id/events/:eventSlug/extra-messages/:messageId", async (request, reply) => {
+      try {
+        const { id, eventSlug, messageId } = extraMessageParamsSchema.parse(request.params);
+        return reply.send(await service.deleteEventExtraMessage({ id, eventSlug, messageId, appUrl: getAppUrl() }));
       } catch (error) {
         return sendMappedError(reply, error);
       }

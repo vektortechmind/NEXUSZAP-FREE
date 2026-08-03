@@ -53,9 +53,21 @@ export type WebhookEventSettingRecord = {
   delaySeconds: number;
   useDefaultTemplate: boolean;
   customTemplateBody: string | null;
+  extraMessages?: Array<Pick<WebhookEventExtraMessageRecord, "id" | "body" | "position" | "delaySeconds" | "enabled">>;
   createdAt: Date;
   updatedAt: Date;
   instance?: WebhookEndpointInstanceRef | null;
+};
+
+export type WebhookEventExtraMessageRecord = {
+  id: string;
+  eventSettingId: string;
+  body: string;
+  position: number;
+  delaySeconds: number;
+  enabled: boolean;
+  createdAt: Date;
+  updatedAt: Date;
 };
 
 export type WebhookEndpointInstanceRef = {
@@ -101,7 +113,10 @@ export type WebhookEventSettingView = {
   defaultTemplateBody: string;
   templateBody: string;
   templateVariables: readonly string[];
+  extraMessages: WebhookEventExtraMessageView[];
 };
+
+export type WebhookEventExtraMessageView = Omit<WebhookEventExtraMessageRecord, "eventSettingId" | "createdAt" | "updatedAt">;
 
 type WebhookReplayKeyRecord = {
   id: string;
@@ -216,6 +231,9 @@ export interface WebhookEndpointStore {
     instanceId?: string | null;
     now: Date;
   }): Promise<WebhookEndpointRecord | null>;
+  createEventExtraMessage(input: { webhookId: string; eventSlug: SupportedIntegrationEventSlug; body: string; delaySeconds: number; enabled: boolean; now: Date }): Promise<WebhookEndpointRecord | null>;
+  updateEventExtraMessage(input: { webhookId: string; eventSlug: SupportedIntegrationEventSlug; messageId: string; body?: string; delaySeconds?: number; enabled?: boolean; now: Date }): Promise<WebhookEndpointRecord | null>;
+  deleteEventExtraMessage(input: { webhookId: string; eventSlug: SupportedIntegrationEventSlug; messageId: string; now: Date }): Promise<WebhookEndpointRecord | null>;
   listEndpointActivity(input: { webhookId: string; instanceId: string; limit: number }): Promise<WebhookActivitySources>;
 }
 
@@ -259,6 +277,16 @@ export class WebhookEventSettingNotFoundError extends Error {
   }
 }
 
+export class WebhookEventExtraMessageNotFoundError extends Error {
+  statusCode = 404;
+  code = "WEBHOOK_EVENT_EXTRA_MESSAGE_NOT_FOUND";
+
+  constructor(message = "Mensagem extra do evento não encontrada.") {
+    super(message);
+    this.name = "WEBHOOK_EVENT_EXTRA_MESSAGE_NOT_FOUND";
+  }
+}
+
 function normalizeWebhookName(value: string): string {
   const normalized = value.trim().replace(/\s+/g, " ");
   if (!normalized) {
@@ -293,6 +321,9 @@ function mapEventSetting(record: WebhookEventSettingRecord): WebhookEventSetting
     defaultTemplateBody: getWebhookDefaultTemplateBody(record.eventSlug),
     templateBody: record.useDefaultTemplate ? getWebhookDefaultTemplateBody(record.eventSlug) : record.customTemplateBody ?? getWebhookDefaultTemplateBody(record.eventSlug),
     templateVariables: WEBHOOK_TEMPLATE_VARIABLES,
+    extraMessages: (record.extraMessages ?? [])
+      .map(({ id, body, position, delaySeconds, enabled }) => ({ id, body, position, delaySeconds, enabled }))
+      .sort((left, right) => left.position - right.position),
   };
 }
 
@@ -391,6 +422,7 @@ export function createPrismaWebhookEndpointStore(db: PrismaClient = prisma): Web
             status: true,
           },
         },
+        extraMessages: { orderBy: { position: "asc" as const } },
       },
     },
   };
@@ -555,6 +587,45 @@ export function createPrismaWebhookEndpointStore(db: PrismaClient = prisma): Web
         }
         throw error;
       }
+    },
+
+    async createEventExtraMessage(input) {
+      try {
+        const setting = await db.webhookEventSetting.findUnique({ where: { webhookId_eventSlug: { webhookId: input.webhookId, eventSlug: input.eventSlug } }, select: { id: true } });
+        if (!setting) return null;
+        const last = await db.webhookEventExtraMessage.aggregate({ where: { eventSettingId: setting.id }, _max: { position: true } });
+        await db.webhookEventExtraMessage.create({ data: { eventSettingId: setting.id, body: input.body, position: (last._max.position ?? 0) + 1, delaySeconds: input.delaySeconds, enabled: input.enabled } });
+        return db.webhookEndpoint.findUnique({ where: { id: input.webhookId }, include: endpointInclude });
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") return null;
+        throw error;
+      }
+    },
+
+    async updateEventExtraMessage(input) {
+      const setting = await db.webhookEventSetting.findUnique({ where: { webhookId_eventSlug: { webhookId: input.webhookId, eventSlug: input.eventSlug } }, select: { id: true } });
+      if (!setting) return null;
+      try {
+        const updated = await db.webhookEventExtraMessage.updateMany({ where: { id: input.messageId, eventSettingId: setting.id }, data: { ...(input.body !== undefined ? { body: input.body } : {}), ...(input.delaySeconds !== undefined ? { delaySeconds: input.delaySeconds } : {}), ...(input.enabled !== undefined ? { enabled: input.enabled } : {}), updatedAt: input.now } });
+        if (updated.count === 0) return null;
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") return null;
+        throw error;
+      }
+      return db.webhookEndpoint.findUnique({ where: { id: input.webhookId }, include: endpointInclude });
+    },
+
+    async deleteEventExtraMessage(input) {
+      const setting = await db.webhookEventSetting.findUnique({ where: { webhookId_eventSlug: { webhookId: input.webhookId, eventSlug: input.eventSlug } }, select: { id: true } });
+      if (!setting) return null;
+      try {
+        const deleted = await db.webhookEventExtraMessage.deleteMany({ where: { id: input.messageId, eventSettingId: setting.id } });
+        if (deleted.count === 0) return null;
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") return null;
+        throw error;
+      }
+      return db.webhookEndpoint.findUnique({ where: { id: input.webhookId }, include: endpointInclude });
     },
 
     async listEndpointActivity(input) {
@@ -844,6 +915,29 @@ export function createWebhookEndpointService(store: WebhookEndpointStore) {
       });
     },
 
+    async createEventExtraMessage(input: { id: string; eventSlug: string; body: string; delaySeconds?: number; enabled?: boolean; appUrl?: string | null; now?: Date }) {
+      await ensureEndpoint(input.id);
+      const eventSlug = normalizeWebhookEventSlug(input.eventSlug);
+      const endpoint = await store.createEventExtraMessage({ webhookId: input.id, eventSlug, body: normalizeIntegrationCustomMessageBody(input.body, "extraMessage.body"), delaySeconds: normalizeDelaySeconds(input.delaySeconds ?? 0), enabled: input.enabled ?? true, now: input.now ?? new Date() });
+      if (!endpoint) throw new WebhookEventSettingNotFoundError();
+      return mapEndpointView({ endpoint, publicUrl: endpointPublicUrl(endpoint, input.appUrl) });
+    },
+
+    async updateEventExtraMessage(input: { id: string; eventSlug: string; messageId: string; body?: string; delaySeconds?: number; enabled?: boolean; appUrl?: string | null; now?: Date }) {
+      await ensureEndpoint(input.id);
+      if (input.body === undefined && input.delaySeconds === undefined && input.enabled === undefined) throw new InvalidWebhookEndpointInputError("Informe body, delaySeconds ou enabled para atualizar a mensagem extra.");
+      const endpoint = await store.updateEventExtraMessage({ webhookId: input.id, eventSlug: normalizeWebhookEventSlug(input.eventSlug), messageId: input.messageId, ...(input.body !== undefined ? { body: normalizeIntegrationCustomMessageBody(input.body, "extraMessage.body") } : {}), ...(input.delaySeconds !== undefined ? { delaySeconds: normalizeDelaySeconds(input.delaySeconds) } : {}), enabled: input.enabled, now: input.now ?? new Date() });
+      if (!endpoint) throw new WebhookEventExtraMessageNotFoundError();
+      return mapEndpointView({ endpoint, publicUrl: endpointPublicUrl(endpoint, input.appUrl) });
+    },
+
+    async deleteEventExtraMessage(input: { id: string; eventSlug: string; messageId: string; appUrl?: string | null; now?: Date }) {
+      await ensureEndpoint(input.id);
+      const endpoint = await store.deleteEventExtraMessage({ webhookId: input.id, eventSlug: normalizeWebhookEventSlug(input.eventSlug), messageId: input.messageId, now: input.now ?? new Date() });
+      if (!endpoint) throw new WebhookEventExtraMessageNotFoundError();
+      return mapEndpointView({ endpoint, publicUrl: endpointPublicUrl(endpoint, input.appUrl) });
+    },
+
     async listEndpointActivity(input: { id: string; limit?: number }) {
       const endpoint = await ensureEndpoint(input.id);
       const limit = Math.min(Math.max(Math.floor(input.limit ?? 20), 1), 50);
@@ -932,6 +1026,7 @@ export function createInMemoryWebhookEndpointStore(seed?: {
           delaySeconds: setting.delaySeconds,
           useDefaultTemplate: setting.useDefaultTemplate,
           customTemplateBody: setting.customTemplateBody,
+          extraMessages: [],
           createdAt: now,
           updatedAt: now,
         })),
@@ -1004,6 +1099,56 @@ export function createInMemoryWebhookEndpointStore(seed?: {
         eventSettings: nextSettings,
         updatedAt: input.now,
       };
+      endpoints.set(input.webhookId, next);
+      return withRelations(next);
+    },
+
+    async createEventExtraMessage(input) {
+      const endpoint = endpoints.get(input.webhookId);
+      if (!endpoint) return null;
+      const settings = endpoint.eventSettings ?? [];
+      const index = settings.findIndex((setting) => setting.eventSlug === input.eventSlug);
+      if (index < 0) return null;
+      const setting = settings[index];
+      const extraMessages = setting.extraMessages ?? [];
+      const message: WebhookEventExtraMessageRecord = { id: randomUUID(), eventSettingId: setting.id, body: input.body, position: Math.max(0, ...extraMessages.map((item) => item.position)) + 1, delaySeconds: input.delaySeconds, enabled: input.enabled, createdAt: input.now, updatedAt: input.now };
+      const nextSettings = [...settings];
+      nextSettings[index] = { ...setting, extraMessages: [...extraMessages, message], updatedAt: input.now };
+      const next = { ...endpoint, eventSettings: nextSettings, updatedAt: input.now };
+      endpoints.set(input.webhookId, next);
+      return withRelations(next);
+    },
+
+    async updateEventExtraMessage(input) {
+      const endpoint = endpoints.get(input.webhookId);
+      if (!endpoint) return null;
+      const settings = endpoint.eventSettings ?? [];
+      const index = settings.findIndex((setting) => setting.eventSlug === input.eventSlug);
+      if (index < 0) return null;
+      const setting = settings[index];
+      const messageIndex = (setting.extraMessages ?? []).findIndex((message) => message.id === input.messageId);
+      if (messageIndex < 0) return null;
+      const nextMessages = [...(setting.extraMessages ?? [])];
+      nextMessages[messageIndex] = { ...nextMessages[messageIndex], ...(input.body !== undefined ? { body: input.body } : {}), ...(input.delaySeconds !== undefined ? { delaySeconds: input.delaySeconds } : {}), ...(input.enabled !== undefined ? { enabled: input.enabled } : {}) };
+      const nextSettings = [...settings];
+      nextSettings[index] = { ...setting, extraMessages: nextMessages, updatedAt: input.now };
+      const next = { ...endpoint, eventSettings: nextSettings, updatedAt: input.now };
+      endpoints.set(input.webhookId, next);
+      return withRelations(next);
+    },
+
+    async deleteEventExtraMessage(input) {
+      const endpoint = endpoints.get(input.webhookId);
+      if (!endpoint) return null;
+      const settings = endpoint.eventSettings ?? [];
+      const index = settings.findIndex((setting) => setting.eventSlug === input.eventSlug);
+      if (index < 0) return null;
+      const setting = settings[index];
+      const extraMessages = setting.extraMessages ?? [];
+      if (!extraMessages.some((message) => message.id === input.messageId)) return null;
+      const nextSettings = [...settings];
+      nextSettings[index] = { ...setting, extraMessages: extraMessages.filter((message) => message.id !== input.messageId), updatedAt: input.now };
+      const next = { ...endpoint, eventSettings: nextSettings, updatedAt: input.now };
       endpoints.set(input.webhookId, next);
       return withRelations(next);
     },

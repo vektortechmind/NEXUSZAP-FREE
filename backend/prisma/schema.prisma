@@ -334,6 +334,7 @@ model WebhookEventSetting {
   delaySeconds    Int             @default(0)
   useDefaultTemplate Boolean      @default(true)
   customTemplateBody String?
+  extraMessages      WebhookEventExtraMessage[]
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @default(now()) @updatedAt
 
@@ -342,6 +343,21 @@ model WebhookEventSetting {
   @@index([instanceId])
   @@index([eventSlug])
   @@index([enabled])
+}
+
+model WebhookEventExtraMessage {
+  id             String              @id @default(uuid())
+  eventSettingId String
+  eventSetting   WebhookEventSetting @relation(fields: [eventSettingId], references: [id], onDelete: Cascade)
+  body           String
+  position       Int
+  delaySeconds   Int                 @default(0)
+  enabled        Boolean             @default(true)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @default(now()) @updatedAt
+
+  @@unique([eventSettingId, position])
+  @@index([eventSettingId, enabled, position])
 }
 
 model WebhookReplayKey {
