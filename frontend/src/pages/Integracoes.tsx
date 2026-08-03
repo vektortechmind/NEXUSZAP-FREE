@@ -451,14 +451,12 @@ export function Integracoes() {
   }, [addToast]);
 
   const toggleWebhook = useCallback((webhookId: string) => {
-    setExpandedWebhookId((current) => {
-      if (current === webhookId) return null;
-      if (!webhookActivity[webhookId]) {
-        void loadWebhookActivity(webhookId);
-      }
-      return webhookId;
-    });
-  }, [loadWebhookActivity, webhookActivity]);
+    const openingWebhook = expandedWebhookId !== webhookId;
+    setExpandedWebhookId(openingWebhook ? webhookId : null);
+    if (openingWebhook && !webhookActivity[webhookId]) {
+      void loadWebhookActivity(webhookId);
+    }
+  }, [expandedWebhookId, loadWebhookActivity, webhookActivity]);
 
   const saveWebhookTemplate = useCallback(async (webhookId: string, eventSlug: string) => {
     const templateKey = `${webhookId}:${eventSlug}`;

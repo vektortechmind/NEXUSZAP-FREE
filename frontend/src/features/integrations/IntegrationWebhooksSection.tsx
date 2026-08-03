@@ -35,6 +35,20 @@ type WebhookDraft = {
   sourceType: WebhookSourceType;
 };
 
+const WEBHOOK_DATE_TIME_FORMATTER = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+const WEBHOOK_ACTIVITY_METRIC_TONE_CLASSES = {
+  default: "text-slate-600 dark:text-slate-400",
+  success: "text-emerald-700 dark:text-emerald-400",
+  info: "text-blue-700 dark:text-blue-400",
+  danger: "text-red-700 dark:text-red-400",
+};
+
 type IntegrationWebhooksSectionProps = {
   workspace: WebhookEndpointsWorkspace;
   instances: IntegrationCredentialsWorkspaceInstance[];
@@ -89,12 +103,7 @@ function formatDateTime(value: string | null) {
   if (!value) return "-";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "-";
-  return new Intl.DateTimeFormat("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
+  return WEBHOOK_DATE_TIME_FORMATTER.format(date);
 }
 
 function summarizeWebhookActivity(items: WebhookActivityItem[]) {
@@ -117,13 +126,6 @@ function WebhookActivityMetric({
   icon: ReactNode;
   tone?: "default" | "success" | "info" | "danger";
 }) {
-  const toneClasses = {
-    default: "text-slate-600 dark:text-slate-400",
-    success: "text-emerald-700 dark:text-emerald-400",
-    info: "text-blue-700 dark:text-blue-400",
-    danger: "text-red-700 dark:text-red-400",
-  };
-
   return (
     <div className="rounded-lg border border-slate-200 bg-white px-3 py-3 dark:border-slate-800 dark:bg-slate-900">
       <div className="flex items-start justify-between gap-3">
@@ -131,7 +133,7 @@ function WebhookActivityMetric({
           <p className="text-xs font-medium text-slate-600 dark:text-slate-400">{label}</p>
           <p className="mt-1 text-2xl font-semibold leading-none text-slate-950 dark:text-slate-50">{value}</p>
         </div>
-        <span className={`rounded-lg bg-slate-100 p-2 dark:bg-slate-800 ${toneClasses[tone]}`}>{icon}</span>
+        <span className={`rounded-lg bg-slate-100 p-2 dark:bg-slate-800 ${WEBHOOK_ACTIVITY_METRIC_TONE_CLASSES[tone]}`}>{icon}</span>
       </div>
     </div>
   );
@@ -608,7 +610,7 @@ export function IntegrationWebhooksSection({
                                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Mensagens extras após o evento</p>
                                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">O texto principal é enviado primeiro; as extras seguem a ordem configurada.</p>
                                   <div className="mt-2 space-y-2">
-                                    {eventSetting.extraMessages.map((message) => (
+                                    {(eventSetting.extraMessages ?? []).map((message) => (
                                       <div key={message.id} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
                                         <span className="font-mono text-xs text-slate-500">{message.position}.</span>
                                         <p className="min-w-0 flex-1 truncate text-slate-800 dark:text-slate-100">{message.body}</p>

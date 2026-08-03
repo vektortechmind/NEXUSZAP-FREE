@@ -26,8 +26,6 @@ export function useScheduledDispatchGroups(
         return;
       }
 
-      await Promise.resolve();
-      if (ignore) return;
       setLoadingGroups(true);
       try {
         const response = await api.get<GroupListResponse>("/scheduled-dispatches/groups", { params: { instanceId } });

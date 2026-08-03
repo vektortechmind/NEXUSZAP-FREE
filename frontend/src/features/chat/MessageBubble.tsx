@@ -258,9 +258,13 @@ export function MessageBubble({ message, quotedMessage, onReact, onOpenMenu, onO
           isGifVideo ? (
             <GifPreview src={message.mediaUrl!} />
           ) : (
-            <button type="button" onClick={() => onOpenMedia?.(message)} className="block cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" aria-label="Abrir video">
+            <div className="space-y-2">
               <video src={message.mediaUrl!} className="max-h-[24rem] max-w-full rounded-lg" controls />
-            </button>
+              <button type="button" onClick={() => onOpenMedia?.(message)} className="inline-flex items-center gap-1 rounded-md px-1 text-xs font-medium text-emerald-700 transition hover:text-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-emerald-300" aria-label="Abrir video em tela ampliada">
+                <Eye size={13} aria-hidden="true" />
+                Ampliar video
+              </button>
+            </div>
           )
         ) : null}
         {!message.isDeleted && showDocument ? (

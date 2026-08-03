@@ -82,10 +82,7 @@ export function ChatInput({ disabled, sending, replyingTo, onCancelReply, onSend
   }, [pendingMedia?.previewUrl]);
 
   const clearPendingMedia = () => {
-    setPendingMedia((current) => {
-      if (current?.previewUrl) URL.revokeObjectURL(current.previewUrl);
-      return null;
-    });
+    setPendingMedia(null);
   };
 
   const submit = async () => {
@@ -195,6 +192,7 @@ export function ChatInput({ disabled, sending, replyingTo, onCancelReply, onSend
         <input
           ref={mediaInputRef}
           type="file"
+          aria-label="Selecionar fotos ou vídeos"
           accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,video/mp4,video/mpeg,video/quicktime,video/webm,video/3gpp"
           className="sr-only"
           disabled={busy || !onSendMedia}
@@ -207,6 +205,7 @@ export function ChatInput({ disabled, sending, replyingTo, onCancelReply, onSend
         <input
           ref={documentInputRef}
           type="file"
+          aria-label="Selecionar documento"
           accept=".pdf,.txt,.doc,.docx,application/pdf,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           className="sr-only"
           disabled={busy || !onSendMedia}

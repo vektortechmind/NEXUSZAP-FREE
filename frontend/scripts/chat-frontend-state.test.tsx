@@ -417,6 +417,7 @@ test("message context menu position stays inside viewport", () => {
 });
 
 test("media viewer renders image and video actions", () => {
+  const viewerSource = fs.readFileSync(path.resolve(import.meta.dirname, "../src/features/chat/MediaViewer.tsx"), "utf8");
   const imageHtml = renderToStaticMarkup(<MediaViewer message={imageMessage} onClose={() => undefined} onReact={() => undefined} onReply={() => undefined} />);
   const videoHtml = renderToStaticMarkup(<MediaViewer message={videoMessage} onClose={() => undefined} onReact={() => undefined} onReply={() => undefined} />);
   const gifHtml = renderToStaticMarkup(<MediaViewer message={{ ...videoMessage, body: "[GIF]" }} onClose={() => undefined} onReact={() => undefined} onReply={() => undefined} />);
@@ -432,6 +433,8 @@ test("media viewer renders image and video actions", () => {
   assert.match(gifHtml, /disablePictureInPicture=""/);
   assert.match(gifHtml, /loop=""/);
   assert.match(stickerHtml, /max-h-52 max-w-52/);
+  assert.match(viewerSource, /dialog\.showModal\(\)/);
+  assert.match(viewerSource, /onCancel=/);
 });
 
 test("chat input renders reply mode and cancel button", () => {
@@ -553,8 +556,10 @@ test("chat realtime client subscribes to message reaction events", () => {
   assert.match(source, /const CHAT_NAMESPACE = "\/chat"/);
   assert.match(source, /const CHAT_SOCKET_PATH = "\/ws\/chat"/);
   assert.match(source, /\/auth\/ws-token/);
-  assert.match(source, /auth: token \? \{ token \} : undefined/);
-  assert.equal(source.indexOf("/auth/ws-token") < source.indexOf("io(`${socketOriginFromApiBase()}${CHAT_NAMESPACE}`"), true);
+  assert.match(source, /autoConnect: false/);
+  assert.match(source, /if \(token\) socket\.auth = \{ token \}/);
+  assert.match(source, /socket\.connect\(\)/);
+  assert.match(source, /socket\.off\("message:reaction", onMessageReaction\)/);
   assert.match(source, /message:reaction/);
   assert.match(source, /message:edited/);
   assert.match(source, /message:deleted/);

@@ -11,6 +11,11 @@ export const SCHEDULED_DISPATCH_STATUS_TONE_CLASS_NAMES: Record<ScheduledDispatc
   CANCELLED: "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
 };
 
+const SCHEDULED_DISPATCH_DATE_TIME_FORMATTER = new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "short",
+  timeStyle: "short",
+});
+
 export function resolveScheduledDispatchUploadContentType(file: Pick<File, "type">): ScheduledDispatchContentType | null {
   if (file.type.startsWith("image/")) return "image";
   if (file.type.startsWith("video/")) return "video";
@@ -19,10 +24,7 @@ export function resolveScheduledDispatchUploadContentType(file: Pick<File, "type
 
 export function formatScheduledDispatchDateTime(value: string | null) {
   if (!value) return "-";
-  return new Intl.DateTimeFormat("pt-BR", {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(new Date(value));
+  return SCHEDULED_DISPATCH_DATE_TIME_FORMATTER.format(new Date(value));
 }
 
 export function pruneScheduledDispatchSelectedGroupJids(groups: ScheduledDispatchGroup[], groupJids: string[]) {

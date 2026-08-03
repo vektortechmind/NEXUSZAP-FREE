@@ -53,47 +53,72 @@ export function useChat(callbacks: ChatSocketCallbacks) {
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    let socket: Socket | null = null;
+    const socket = io(`${socketOriginFromApiBase()}${CHAT_NAMESPACE}`, {
+      path: CHAT_SOCKET_PATH,
+      autoConnect: false,
+      withCredentials: true,
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelayMax: 10_000,
+    });
+    socketRef.current = socket;
+
+    const onConnect = () => setConnectionState("connected");
+    const onReconnectAttempt = () => setConnectionState("reconnecting");
+    const onConnectError = () => setConnectionState("error");
+    const onDisconnect = () => {
+      setConnectionState(socket.active ? "reconnecting" : "offline");
+    };
+    const onMessageNew = (message: ChatMessage) => callbacksRef.current.onMessageNew?.(message);
+    const onMessageSent = (message: ChatMessage) => callbacksRef.current.onMessageSent?.(message);
+    const onMessageStatus = (message: ChatMessage) => callbacksRef.current.onMessageStatus?.(message);
+    const onMessageReaction = (event: ChatReactionEvent) => callbacksRef.current.onMessageReaction?.(event);
+    const onMessageEdited = (message: ChatMessage) => callbacksRef.current.onMessageEdited?.(message);
+    const onMessageDeleted = (message: ChatMessage) => callbacksRef.current.onMessageDeleted?.(message);
+    const onConversationUpdate = (conversation: ChatConversation) => callbacksRef.current.onConversationUpdate?.(conversation);
+    const onPresenceUpdate = (presence: ChatPresence) => callbacksRef.current.onPresenceUpdate?.(presence);
+
+    socket.on("connect", onConnect);
+    socket.io.on("reconnect_attempt", onReconnectAttempt);
+    socket.on("connect_error", onConnectError);
+    socket.on("disconnect", onDisconnect);
+    socket.on("message:new", onMessageNew);
+    socket.on("message:sent", onMessageSent);
+    socket.on("message:status", onMessageStatus);
+    socket.on("message:reaction", onMessageReaction);
+    socket.on("message:edited", onMessageEdited);
+    socket.on("message:deleted", onMessageDeleted);
+    socket.on("conversation:update", onConversationUpdate);
+    socket.on("presence:update", onPresenceUpdate);
 
     async function connect() {
-      setConnectionState("connecting");
       const token = await api.get<{ token: string }>("/auth/ws-token")
         .then((res) => res.data.token)
         .catch(() => null);
-      if (cancelled) return;
-
-      socket = io(`${socketOriginFromApiBase()}${CHAT_NAMESPACE}`, {
-        path: CHAT_SOCKET_PATH,
-        auth: token ? { token } : undefined,
-        withCredentials: true,
-        reconnection: true,
-        reconnectionAttempts: Infinity,
-        reconnectionDelayMax: 10_000,
-      });
-      socketRef.current = socket;
-
-      socket.on("connect", () => setConnectionState("connected"));
-      socket.io.on("reconnect_attempt", () => setConnectionState("reconnecting"));
-      socket.on("connect_error", () => setConnectionState("error"));
-      socket.on("disconnect", () => {
-        setConnectionState(socket?.active ? "reconnecting" : "offline");
-      });
-      socket.on("message:new", (message: ChatMessage) => callbacksRef.current.onMessageNew?.(message));
-      socket.on("message:sent", (message: ChatMessage) => callbacksRef.current.onMessageSent?.(message));
-      socket.on("message:status", (message: ChatMessage) => callbacksRef.current.onMessageStatus?.(message));
-      socket.on("message:reaction", (event: ChatReactionEvent) => callbacksRef.current.onMessageReaction?.(event));
-      socket.on("message:edited", (message: ChatMessage) => callbacksRef.current.onMessageEdited?.(message));
-      socket.on("message:deleted", (message: ChatMessage) => callbacksRef.current.onMessageDeleted?.(message));
-      socket.on("conversation:update", (conversation: ChatConversation) => callbacksRef.current.onConversationUpdate?.(conversation));
-      socket.on("presence:update", (presence: ChatPresence) => callbacksRef.current.onPresenceUpdate?.(presence));
+      if (cancelled || socketRef.current !== socket) return;
+      if (token) socket.auth = { token };
+      setConnectionState("connecting");
+      socket.connect();
     }
 
     void connect();
 
     return () => {
       cancelled = true;
-      socket?.disconnect();
-      socketRef.current = null;
+      socket.off("connect", onConnect);
+      socket.io.off("reconnect_attempt", onReconnectAttempt);
+      socket.off("connect_error", onConnectError);
+      socket.off("disconnect", onDisconnect);
+      socket.off("message:new", onMessageNew);
+      socket.off("message:sent", onMessageSent);
+      socket.off("message:status", onMessageStatus);
+      socket.off("message:reaction", onMessageReaction);
+      socket.off("message:edited", onMessageEdited);
+      socket.off("message:deleted", onMessageDeleted);
+      socket.off("conversation:update", onConversationUpdate);
+      socket.off("presence:update", onPresenceUpdate);
+      socket.disconnect();
+      if (socketRef.current === socket) socketRef.current = null;
     };
   }, [user]);
 

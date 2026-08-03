@@ -13,6 +13,7 @@ export function useScheduledDispatchInstances(setDraft: Dispatch<SetStateAction<
   useEffect(() => {
     let ignore = false;
     async function loadInstances() {
+      if (ignore) return;
       setLoadingInstances(true);
       try {
         const response = await api.get<InstanceStatus[]>("/agent/instances");

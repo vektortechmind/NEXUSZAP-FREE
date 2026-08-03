@@ -15,6 +15,8 @@ import type {
 } from "./types";
 import { initialCreateModalState } from "./types";
 
+const AGENT_KNOWLEDGE_ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.txt,.docx,.json";
+
 export function useAgentWorkspace(addToast: (message: string, tone?: "success" | "error" | "warning" | "info") => void) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -45,15 +47,12 @@ export function useAgentWorkspace(addToast: (message: string, tone?: "success" |
   const [telegramFilesError, setTelegramFilesError] = useState<string | null>(null);
   const [telegramUploading, setTelegramUploading] = useState(false);
 
-  const accept = useMemo(() => ".pdf,.png,.jpg,.jpeg,.webp,.txt,.docx,.json", []);
+  const accept = AGENT_KNOWLEDGE_ACCEPT;
   const telegramAvailable = Boolean(telegramStatus?.online && telegramStatus?.instanceId);
   const telegramInstanceId = telegramStatus?.instanceId ?? null;
   const telegramBlockingReason = telegramConfig?.blockingReason ?? null;
   const telegramWorkspaceId = telegramConfig?.agentWorkspaceId ?? null;
-  const telegramAgent = useMemo(
-    () => agents.find((item) => item.instanceId === telegramStatus?.instanceId) ?? null,
-    [agents, telegramStatus?.instanceId],
-  );
+  const telegramAgent = agents.find((item) => item.instanceId === telegramStatus?.instanceId) ?? null;
   const selectedIsTelegramWorkspace = Boolean(editor && telegramStatus?.instanceId && editor.instanceId === telegramStatus.instanceId);
   const telegramWorkspaceEditable = Boolean(selectedIsTelegramWorkspace && editor && telegramConfig?.canEdit && telegramConfig.agentWorkspaceId === editor.id);
   const runtimeDefaultMemory = runtimeOptions?.defaults.memoryLimit ?? 5;

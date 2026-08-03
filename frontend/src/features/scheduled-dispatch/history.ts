@@ -17,7 +17,7 @@ export const HISTORY_PAGE_SIZE = 100;
 
 export function sortScheduledDispatchHistory(dispatches: ScheduledDispatchHistoryItem[]) {
   const weight = (status: ScheduledDispatchStatus) => status === "PROCESSING" ? 0 : status === "SCHEDULED" ? 1 : status === "FAILED" ? 2 : status === "SENT" ? 3 : 4;
-  return [...dispatches].sort((left, right) => {
+  return dispatches.toSorted((left, right) => {
     const statusDiff = weight(left.status) - weight(right.status);
     if (statusDiff !== 0) return statusDiff;
     const scheduledDiff = new Date(right.scheduledAt).getTime() - new Date(left.scheduledAt).getTime();

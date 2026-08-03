@@ -1,6 +1,6 @@
 import { Edit3, MessageSquareReply, MoreVertical, Trash2 } from "lucide-react";
 import type { MouseEvent } from "react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import type { ChatMessage } from "./types";
 import { getMessageContextActions, type MessageContextMenuAction } from "./messageContextActions";
 import { getViewportAwareMenuPosition } from "./messageMenuPosition";
@@ -26,8 +26,15 @@ function actionIcon(action: MessageContextMenuAction) {
 
 export function MessageContextMenu({ message, position, onAction, onClose }: MessageContextMenuProps) {
   const actions = getMessageContextActions(message);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  const [adjustedPosition, setAdjustedPosition] = useState(position);
+  const adjustedPosition = position && typeof window !== "undefined"
+    ? getViewportAwareMenuPosition({
+      position,
+      menuWidth: 176,
+      menuHeight: actions.length * 40 + 8,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+    })
+    : position;
 
   useEffect(() => {
     const close = () => onClose();
@@ -42,26 +49,10 @@ export function MessageContextMenu({ message, position, onAction, onClose }: Mes
     };
   }, [onClose]);
 
-  useLayoutEffect(() => {
-    if (!position || !menuRef.current) {
-      setAdjustedPosition(position);
-      return;
-    }
-    const rect = menuRef.current.getBoundingClientRect();
-    setAdjustedPosition(getViewportAwareMenuPosition({
-      position,
-      menuWidth: rect.width,
-      menuHeight: rect.height,
-      viewportWidth: window.innerWidth,
-      viewportHeight: window.innerHeight,
-    }));
-  }, [position]);
-
   if (!position || !adjustedPosition || actions.length === 0) return null;
 
   return (
     <div
-      ref={menuRef}
       role="menu"
       className="fixed z-50 min-w-44 rounded-md border border-slate-200 bg-white py-1 text-sm shadow-xl shadow-slate-900/15 transition-[left,top] duration-75 dark:border-slate-700 dark:bg-slate-900"
       style={{ left: adjustedPosition.x, top: adjustedPosition.y }}

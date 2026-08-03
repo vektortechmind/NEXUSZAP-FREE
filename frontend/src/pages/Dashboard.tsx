@@ -395,8 +395,8 @@ export function Dashboard() {
           <Panel className="p-4">
             {topActivity.length > 0 ? (
               <div className="divide-y divide-slate-200 dark:divide-slate-800">
-                {topActivity.map((item, index) => (
-                  <div key={`${item.date}-${item.channel}-${index}`} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
+                {topActivity.map((item) => (
+                  <div key={`${item.date}-${item.channel}`} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-slate-950 dark:text-slate-50">{formatDisplayDate(item.date)}</p>
                       <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
