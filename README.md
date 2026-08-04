@@ -26,6 +26,7 @@ NexusZAP e uma plataforma gratuita para automacao de atendimento no WhatsApp e T
 - Agentes com IA, prompt principal, memoria e base de conhecimento.
 - Providers de IA: Gemini, Groq, OpenRouter e OpenAI.
 - Endpoint publico para receber eventos externos e disparar mensagens.
+- Webhooks por endpoint, com token rotacionavel, presets Getfy/Cakto e configuracao por evento.
 - Templates prontos para pedidos, pagamentos, acesso, assinaturas e recuperacao.
 - Auditoria de eventos recebidos, envios, falhas, retries e provider.
 - Instalacao com Docker e atualizacao manual orientada para VPS Debian/Ubuntu.
@@ -134,7 +135,7 @@ server {
 }
 ```
 
-Depois de validar DNS e acesso HTTP na porta `80`, emita o certificado com Certbot/Nginx conforme seu ambiente. O projeto nao executa Certbot automaticamente.
+No `install.sh`, escolha `s` quando ele perguntar sobre dominio e HTTPS para instalar Nginx, criar o proxy e emitir o certificado automaticamente. O DNS do dominio deve apontar para a VPS e as portas `80` e `443` devem estar liberadas. Se optar por pular essa etapa, use o bloco Nginx acima e execute o Certbot manualmente.
 
 Para dominio unico, nao crie `frontend/.env.production`: o painel usa `/api` relativo. Use `VITE_API_URL` somente quando o painel e a API estiverem em origens diferentes.
 
@@ -163,7 +164,31 @@ No painel voce configura:
 
 A IA pode ser habilitada ou desabilitada por instancia WhatsApp. Isso permite manter a instancia conectada sem responder automaticamente.
 
-## Integracoes externas
+## Integracoes externas e webhooks
+
+O NexusZAP oferece dois contratos de entrada para automacoes externas. A documentacao completa e os exemplos atualizados ficam no painel em `Integracoes -> Documentacao` e `Integracoes -> Webhooks -> Documentacao`.
+
+### Webhooks configuraveis
+
+Em `Integracoes -> Webhooks`, crie um endpoint para receber eventos de uma plataforma externa. Cada webhook recebe uma URL publica fixa no formato:
+
+```text
+POST https://SEU_DOMINIO/api/webhooks/SEU_WEBHOOK_ID
+```
+
+O Bearer token e separado da URL e pode ser rotacionado sem mudar a integracao no provedor. O painel oferece os presets `Generico`, `Getfy` e `Cakto`; todos usam a mesma URL estavel, sem rotas especiais por fornecedor.
+
+Para cada webhook, voce pode:
+
+- definir a instancia WhatsApp padrao e sobrescrever a instancia por evento;
+- ativar/desativar eventos individualmente e aplicar delay em segundos;
+- editar o template principal e criar mensagens extras enviadas depois do evento, na ordem configurada;
+- acompanhar recebimentos, agendamentos, envios, falhas e codigos operacionais no historico;
+- desativar o webhook para rejeitar chamadas sem apagar sua configuracao.
+
+Use `Authorization: Bearer <TOKEN_DO_WEBHOOK>` e `Content-Type: application/json`. O corpo aceita `event`, `payload`, `timestamp` e `dedupKey`; Cakto tambem aceita o formato `data` e `secret` para compatibilidade. Eventos disponiveis incluem pedido, Pix, boleto, acesso, carrinho e assinaturas. Para um evento como `pix_gerado`, o NexusZAP envia o template principal e, se cadastradas, as mensagens extras na sequencia definida.
+
+### Endpoint de integracao por credencial
 
 O NexusZAP recebe eventos externos em:
 
