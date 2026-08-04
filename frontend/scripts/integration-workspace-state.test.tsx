@@ -52,6 +52,13 @@ const webhookWorkspace: WebhookEndpointsWorkspace = {
           defaultTemplateBody: "✅ *Parabéns {nome_cliente}!*",
           templateBody: "✅ *Parabéns {nome_cliente}!*",
           templateVariables: ["{nome_cliente}", "{link_checkout}", "{pix}"],
+          extraMessages: [{
+            id: "extra-a",
+            body: "Confira os detalhes no seu e-mail.",
+            position: 1,
+            delaySeconds: 30,
+            enabled: true,
+          }],
         },
       ],
     },
@@ -260,6 +267,10 @@ test("webhooks section exposes generic, getfy, and cakto preset cards with share
   assert.match(html, /Para que servem os eventos/);
   assert.match(html, /Cada evento representa uma etapa da venda/);
   assert.match(html, /mensagens extras ativas/);
+  assert.match(html, /Confira os detalhes no seu e-mail/);
+  assert.match(html, /Ativa • 30s/);
+  assert.match(html, /Adicionar mensagem extra/);
+  assert.doesNotMatch(fs.readFileSync(path.resolve(import.meta.dirname, "../src/features/integrations/IntegrationWebhooksSection.tsx"), "utf8"), /window\.prompt/);
   assert.doesNotMatch(html, /\/api\/webhooks\/getfy/);
   assert.doesNotMatch(html, /\/api\/webhooks\/cakto/);
   assert.doesNotMatch(html, /Arquivar/i);

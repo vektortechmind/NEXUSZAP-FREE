@@ -24,6 +24,7 @@ import {
   type WebhookEndpoint,
   type WebhookEndpointStatus,
   type WebhookEndpointsWorkspace,
+  type WebhookEventExtraMessage,
   type WebhookSourceType,
   webhookStatusTone,
 } from "./webhooks";
@@ -283,6 +284,83 @@ function RotateWebhookTokenModal({
   );
 }
 
+type ExtraMessageModalState = {
+  webhookId: string;
+  eventSlug: string;
+  message: WebhookEventExtraMessage | null;
+};
+
+function ExtraMessageModal({
+  modal,
+  actionLoading,
+  onClose,
+  onCreate,
+  onUpdate,
+}: {
+  modal: ExtraMessageModalState;
+  actionLoading: string | null;
+  onClose: () => void;
+  onCreate: (webhookId: string, eventSlug: string, body: string) => void;
+  onUpdate: (webhookId: string, eventSlug: string, messageId: string, input: { body?: string; delaySeconds?: number; enabled?: boolean }) => void;
+}) {
+  const isEditing = modal.message !== null;
+  const [body, setBody] = useState(modal.message?.body ?? "");
+  const [delaySeconds, setDelaySeconds] = useState(modal.message?.delaySeconds ?? 0);
+  const [enabled, setEnabled] = useState(modal.message?.enabled ?? true);
+  const loading = actionLoading === `extra-message:${modal.webhookId}:${modal.eventSlug}`;
+
+  const handleSubmit = () => {
+    const normalizedBody = body.trim();
+    if (!normalizedBody) return;
+
+    if (modal.message) {
+      onUpdate(modal.webhookId, modal.eventSlug, modal.message.id, { body: normalizedBody, delaySeconds, enabled });
+    } else {
+      onCreate(modal.webhookId, modal.eventSlug, normalizedBody);
+    }
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4" role="dialog" aria-modal="true" aria-labelledby="extra-message-modal-title">
+      <Panel className="w-full max-w-xl overflow-hidden">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50/80 px-5 py-4 dark:border-slate-800 dark:bg-slate-950/35">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">Mensagem extra</p>
+            <h3 id="extra-message-modal-title" className="mt-1 text-lg font-semibold text-slate-950 dark:text-slate-50">{isEditing ? "Editar mensagem" : "Adicionar mensagem"}</h3>
+          </div>
+          <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 bg-white p-2 text-slate-700 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800" aria-label="Fechar mensagem extra">
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="space-y-4 p-5">
+          <div>
+            <label htmlFor="extra-message-body" className="text-sm font-medium text-slate-800 dark:text-slate-200">Texto da mensagem</label>
+            <textarea id="extra-message-body" value={body} onChange={(event) => setBody(event.currentTarget.value)} rows={6} autoFocus className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white" placeholder="Use as mesmas variáveis disponíveis no template principal." />
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">O texto principal é enviado primeiro; as extras seguem a ordem configurada.</p>
+          </div>
+          {isEditing ? (
+            <div className="grid gap-4 sm:grid-cols-[10rem_1fr] sm:items-end">
+              <div>
+                <label htmlFor="extra-message-delay" className="text-sm font-medium text-slate-800 dark:text-slate-200">Atraso (segundos)</label>
+                <input id="extra-message-delay" type="number" min="0" value={delaySeconds} onChange={(event) => setDelaySeconds(Math.max(0, Number(event.currentTarget.value) || 0))} className="mt-2 h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
+              </div>
+              <label className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.currentTarget.checked)} />
+                Mensagem ativa
+              </label>
+            </div>
+          ) : null}
+        </div>
+        <div className="flex flex-col gap-2 border-t border-slate-200 bg-slate-50/80 px-5 py-4 sm:flex-row sm:justify-end dark:border-slate-800 dark:bg-slate-950/35">
+          <Button variant="secondary" onClick={onClose} disabled={loading}>Cancelar</Button>
+          <Button onClick={handleSubmit} loading={loading} disabled={!body.trim()}>{isEditing ? "Salvar mensagem" : "Adicionar mensagem"}</Button>
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
 export function IntegrationWebhooksSection({
   workspace,
   instances,
@@ -322,6 +400,7 @@ export function IntegrationWebhooksSection({
   const [delayDrafts, setDelayDrafts] = useState<Record<string, string>>({});
   const [rotateConfirmWebhook, setRotateConfirmWebhook] = useState<WebhookEndpoint | null>(null);
   const [detailedActivityWebhookIds, setDetailedActivityWebhookIds] = useState<Set<string>>(() => new Set());
+  const [extraMessageModal, setExtraMessageModal] = useState<ExtraMessageModalState | null>(null);
 
   if (loading && workspace.webhooks.length === 0) {
     return <Skeleton className="h-[24rem]" />;
@@ -611,23 +690,18 @@ export function IntegrationWebhooksSection({
                                 ) : null}
                                 <div className="border-t border-slate-200 bg-slate-50/70 px-3 py-3 dark:border-slate-800 dark:bg-slate-950/35">
                                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Mensagens extras após o evento</p>
-                                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">O texto principal é enviado primeiro; as extras seguem a ordem configurada.</p>
                                   <div className="mt-2 space-y-2">
                                     {(eventSetting.extraMessages ?? []).map((message) => (
                                       <div key={message.id} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
                                         <span className="font-mono text-xs text-slate-500">{message.position}.</span>
                                         <p className="min-w-0 flex-1 truncate text-slate-800 dark:text-slate-100">{message.body}</p>
-                                        <label className="flex items-center gap-1 text-xs text-slate-500"><input type="checkbox" checked={message.enabled} onChange={(event) => onUpdateExtraMessage(webhook.id, eventSetting.eventSlug, message.id, { enabled: event.target.checked })} /> Ativa</label>
-                                        <input className="h-7 w-16 rounded border border-slate-300 bg-white px-1 text-center font-mono text-xs dark:border-slate-700 dark:bg-slate-950" type="number" min="0" value={message.delaySeconds} onChange={(event) => onUpdateExtraMessage(webhook.id, eventSetting.eventSlug, message.id, { delaySeconds: Math.max(0, Number(event.target.value) || 0) })} aria-label="Delay da mensagem extra em segundos" />
-                                        <Button variant="ghost" size="sm" onClick={() => { const body = window.prompt("Editar mensagem extra:", message.body); if (body?.trim() && body !== message.body) onUpdateExtraMessage(webhook.id, eventSetting.eventSlug, message.id, { body }); }} aria-label="Editar mensagem extra"><Edit3 className="h-4 w-4" aria-hidden="true" /></Button>
+                                        <span className="hidden rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-600 sm:inline dark:bg-slate-800 dark:text-slate-300">{message.enabled ? "Ativa" : "Pausada"} • {message.delaySeconds}s</span>
+                                        <Button variant="ghost" size="sm" onClick={() => setExtraMessageModal({ webhookId: webhook.id, eventSlug: eventSetting.eventSlug, message })} aria-label="Editar mensagem extra"><Edit3 className="h-4 w-4" aria-hidden="true" /></Button>
                                         <Button variant="ghost" size="sm" onClick={() => onDeleteExtraMessage(webhook.id, eventSetting.eventSlug, message.id)} aria-label="Excluir mensagem extra"><Trash2 className="h-4 w-4" aria-hidden="true" /></Button>
                                       </div>
                                     ))}
                                   </div>
-                                  <button type="button" onClick={() => {
-                                    const body = window.prompt("Texto da mensagem extra (aceita as mesmas variáveis do template):");
-                                    if (body?.trim()) onCreateExtraMessage(webhook.id, eventSetting.eventSlug, body);
-                                  }} className="mt-2 text-xs font-semibold text-emerald-700 transition hover:text-emerald-600 dark:text-emerald-400">+ Adicionar mensagem extra</button>
+                                  <button type="button" onClick={() => setExtraMessageModal({ webhookId: webhook.id, eventSlug: eventSetting.eventSlug, message: null })} className="mt-2 text-xs font-semibold text-emerald-700 transition hover:text-emerald-600 dark:text-emerald-400">+ Adicionar mensagem extra</button>
                                 </div>
                               </div>
                             );
@@ -749,6 +823,16 @@ export function IntegrationWebhooksSection({
           onRotateToken(webhookId);
         }}
       />
+      {extraMessageModal ? (
+        <ExtraMessageModal
+          key={`${extraMessageModal.webhookId}:${extraMessageModal.eventSlug}:${extraMessageModal.message?.id ?? "new"}`}
+          modal={extraMessageModal}
+          actionLoading={actionLoading}
+          onClose={() => setExtraMessageModal(null)}
+          onCreate={onCreateExtraMessage}
+          onUpdate={onUpdateExtraMessage}
+        />
+      ) : null}
     </>
   );
 }
