@@ -200,6 +200,40 @@ function visibleActionLink(label: string, linkUrl: string | null): string | null
   return `↗ *${label}*\n${linkUrl}`;
 }
 
+function renderMessageOverrideVariables(value: string, context: IntegrationNormalizedEventContext): string {
+  const order = context.raw.order && typeof context.raw.order === "object" ? context.raw.order as Record<string, unknown> : {};
+  const access = context.access ?? {};
+  const accessValue = (key: string) => typeof access[key] === "string" ? access[key] : null;
+  const rawText = (rawValue: unknown) => typeof rawValue === "string" || typeof rawValue === "number" ? String(rawValue).trim() || null : null;
+  const values: Record<string, string | null> = {
+    nome_cliente: context.name,
+    cliente_nome: context.name,
+    email_cliente: context.email,
+    telefone_cliente: context.phone,
+    nome_produto: context.productName,
+    produto_nome: context.productName,
+    valor: context.total,
+    moeda: rawText(order.currency) ?? rawText(context.raw.currency),
+    id_pedido: typeof order.id === "string" || typeof order.id === "number" ? String(order.id) : null,
+    status_pedido: rawText(order.status) ?? rawText(context.raw.status),
+    link_checkout: context.checkoutLink,
+    link_acesso: accessValue("url"),
+    usuario_acesso: accessValue("username"),
+    login_acesso: accessValue("login"),
+    email_acesso: accessValue("email"),
+    senha_acesso: accessValue("password") ?? accessValue("temporaryPassword"),
+    plataforma_acesso: accessValue("platform"),
+    instrucoes_acesso: accessValue("instructions"),
+    acesso_expira_em: accessValue("expiresAt"),
+    pix: context.pixCopyPaste,
+    boleto_vencimento: context.boletoExpire,
+    boleto_linha_digitavel: context.boletoBarcode,
+    boleto_link: context.boletoUrl,
+  };
+
+  return value.replace(/\{([a-z_]+)\}/g, (token, key: string) => values[key] ?? token);
+}
+
 function applyMessageOverride(
   template: IntegrationRenderedDispatchTemplate,
   context: IntegrationNormalizedEventContext,
@@ -207,10 +241,10 @@ function applyMessageOverride(
   const override = context.messageOverride;
   if (!override) return template;
 
-  const body = override.body ? assertRenderedText(override.body, context.eventSlug) : template.body;
+  const body = override.body ? assertRenderedText(renderMessageOverrideVariables(override.body, context), context.eventSlug) : template.body;
   const caption = override.body && template.caption !== null ? body : template.caption;
   const followup = template.followup && override.pixFollowupBody
-    ? { ...template.followup, body: assertRenderedText(override.pixFollowupBody, context.eventSlug) }
+    ? { ...template.followup, body: assertRenderedText(renderMessageOverrideVariables(override.pixFollowupBody, context), context.eventSlug) }
     : template.followup;
 
   return {

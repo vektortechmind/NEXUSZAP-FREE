@@ -11,6 +11,7 @@ process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || Buffer.alloc(32, 9).t
 require("ts-node/register");
 
 const assert = require("assert");
+const { WebhookProviderSourceType } = require("@prisma/client");
 const {
   SUPPORTED_INTEGRATION_EVENT_SLUGS,
   normalizeIntegrationEventContext,
@@ -20,6 +21,9 @@ const {
   renderIntegrationDispatchTemplate,
   renderIntegrationDispatchTemplateFromContext,
 } = require("../src/services/integrations/integrationDispatchTemplate.service.ts");
+const {
+  normalizeWebhookProviderEvent,
+} = require("../src/services/integrations/webhookProviderPreset.service.ts");
 
 function createBasePayload() {
   return {
@@ -285,15 +289,63 @@ function assertNoRawLeak(template) {
   {
     const payload = payloadForEvent("pix_gerado");
     payload.message = {
-      body: "Texto externo principal do Pix",
-      pix_followup_body: "Texto externo da segunda mensagem Pix",
+      body: "Olá {nome_cliente}, seu Pix de *{nome_produto}* é {valor}.",
+      pix_followup_body: "Código Pix: {pix}",
     };
     const rendered = renderIntegrationDispatchTemplate("pix_gerado", payload);
     assert.equal(rendered.messageType, "image");
-    assert.equal(rendered.body, "Texto externo principal do Pix");
-    assert.equal(rendered.caption, "Texto externo principal do Pix");
-    assert.equal(rendered.followup.body, "Texto externo da segunda mensagem Pix");
+    assert.ok(rendered.body.includes("Olá Maria Cliente") && rendered.body.includes("Curso Premium") && rendered.body.includes("{valor}") === false, rendered.body);
+    assert.equal(rendered.body.includes("{nome_cliente}"), false);
+    assert.equal(rendered.caption, rendered.body);
+    assert.equal(rendered.followup.body, "Código Pix: 000201PIX-COPIA-COLA");
     assert.equal(rendered.linkUrl, "https://checkout.example.com/c/123");
+  }
+
+  {
+    const customBody = "Cliente {nome_cliente}; produto {nome_produto}; valor {valor}; moeda {moeda}; pedido {id_pedido}; status {status_pedido}; Pix {pix}";
+    const providerPayloads = [
+      {
+        event: "pix_gerado",
+        payload: {
+          customer: { name: "Cliente Padrão", phone: "5511999999999" },
+          order: { id: "generic-1", status: "pending", total: "19.90", currency: "BRL", product: { name: "Produto Padrão" } },
+          pix: { copy_paste: "PIX-GENERIC" },
+        },
+      },
+      {
+        event: "pix_gerado",
+        payload: {
+          customer: { name: "Cliente Getfy", phone: "5511999999998" },
+          order: { id: "getfy-1", status: "pending", total: "29.90", currency: "BRL", product: { name: "Produto Getfy" } },
+          pix: { copy_paste: "PIX-GETFY" },
+        },
+        sourceType: WebhookProviderSourceType.GETFY,
+      },
+      {
+        event: "pix_gerado",
+        payload: {
+          data: {
+            customer: { name: "Cliente Cakto", phone: "5511999999997" },
+            id: "cakto-1",
+            status: "pending",
+            amount: "39.90",
+            currency: "BRL",
+            product: { name: "Produto Cakto" },
+            pix: { copyPaste: "PIX-CAKTO" },
+          },
+        },
+        sourceType: WebhookProviderSourceType.CAKTO,
+      },
+    ];
+
+    for (const providerInput of providerPayloads) {
+      const normalized = providerInput.sourceType
+        ? normalizeWebhookProviderEvent(providerInput)
+        : providerInput;
+      normalized.payload.message = { body: customBody };
+      const rendered = renderIntegrationDispatchTemplate(normalized.event, normalized.payload);
+      assert.equal(/\{(?:nome_cliente|nome_produto|valor|moeda|id_pedido|status_pedido|pix)\}/.test(rendered.body), false, `variáveis devem ser renderizadas para ${providerInput.sourceType ?? "generic"}`);
+    }
   }
 
   for (const invalidMessage of [

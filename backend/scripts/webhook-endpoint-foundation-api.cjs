@@ -37,6 +37,9 @@ const {
 const {
   normalizeWebhookProviderEvent,
 } = require("../src/services/integrations/webhookProviderPreset.service.ts");
+const {
+  WEBHOOK_DEFAULT_TEMPLATE_BODIES,
+} = require("../src/services/integrations/webhookTemplate.service.ts");
 
 function read(relativePath) {
   return fs.readFileSync(path.resolve(__dirname, "..", relativePath), "utf8");
@@ -145,7 +148,9 @@ async function runServiceScenarios() {
   assert.equal(getfy.sourceType, "getfy");
   assert.equal(getfy.publicUrl, `https://api.exemplo.com/api/webhooks/${getfy.id}`);
   assert.ok(!getfy.publicUrl.includes("getfy"), "URL Getfy nao deve carregar fornecedor");
-  assert.equal(getfy.eventSettings.find((item) => item.eventSlug === "pix_gerado").useDefaultTemplate, false, "preset Getfy deve criar template inicial editavel");
+  const getfyPix = getfy.eventSettings.find((item) => item.eventSlug === "pix_gerado");
+  assert.equal(getfyPix.useDefaultTemplate, false, "preset Getfy deve criar template inicial editavel");
+  assert.equal(getfyPix.templateBody, WEBHOOK_DEFAULT_TEMPLATE_BODIES.pix_gerado, "preset Getfy deve iniciar com o texto visual padrao");
 
   const cakto = await service.createEndpoint({
     name: "Cakto",
@@ -157,7 +162,9 @@ async function runServiceScenarios() {
   assert.equal(cakto.sourceType, "cakto");
   assert.equal(cakto.publicUrl, `https://api.exemplo.com/api/webhooks/${cakto.id}`);
   assert.ok(!cakto.publicUrl.includes("cakto"), "URL Cakto nao deve carregar fornecedor");
-  assert.equal(cakto.eventSettings.find((item) => item.eventSlug === "pedido_pago").useDefaultTemplate, false, "preset Cakto deve criar template inicial editavel");
+  const caktoPaid = cakto.eventSettings.find((item) => item.eventSlug === "pedido_pago");
+  assert.equal(caktoPaid.useDefaultTemplate, false, "preset Cakto deve criar template inicial editavel");
+  assert.equal(caktoPaid.templateBody, WEBHOOK_DEFAULT_TEMPLATE_BODIES.pedido_pago, "preset Cakto deve iniciar com o texto visual padrao");
 
   const disabled = await service.disableEndpoint({
     id: created.id,

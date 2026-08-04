@@ -4,6 +4,7 @@ import {
   SUPPORTED_INTEGRATION_EVENT_SLUGS,
   type SupportedIntegrationEventSlug,
 } from "./integrationEventCatalog.service";
+import { WEBHOOK_DEFAULT_TEMPLATE_BODIES } from "./webhookTemplate.service";
 
 export type WebhookProviderPresetSeed = {
   eventSlug: SupportedIntegrationEventSlug;
@@ -77,40 +78,16 @@ function isSupportedEventSlug(value: string): value is SupportedIntegrationEvent
 }
 
 const GETFY_TEMPLATE_OVERRIDES: Partial<Record<SupportedIntegrationEventSlug, string>> = {
-  pix_gerado: [
-    "*Pix gerado*",
-    "Olá {nome_cliente}, seu pedido do *{nome_produto}* está aguardando pagamento.",
-    "Valor: {valor}",
-    "Use o código Pix enviado na próxima mensagem para concluir.",
-  ].join("\n\n"),
-  pedido_pago: [
-    "*Pagamento aprovado*",
-    "Olá {nome_cliente}, seu pedido do *{nome_produto}* foi confirmado.",
-    "Em breve você recebe as informações de acesso.",
-  ].join("\n\n"),
-  envio_acesso: [
-    "*Acesso liberado*",
-    "Olá {nome_cliente}, seu acesso ao *{nome_produto}* está pronto.",
-    "Acesse: {link_acesso}",
-  ].join("\n\n"),
+  // Provider presets stay editable while starting with the standard customer-facing copy.
+  pix_gerado: WEBHOOK_DEFAULT_TEMPLATE_BODIES.pix_gerado,
+  pedido_pago: WEBHOOK_DEFAULT_TEMPLATE_BODIES.pedido_pago,
+  envio_acesso: WEBHOOK_DEFAULT_TEMPLATE_BODIES.envio_acesso,
 };
 
 const CAKTO_TEMPLATE_OVERRIDES: Partial<Record<SupportedIntegrationEventSlug, string>> = {
-  pedido_pago: [
-    "*Compra aprovada*",
-    "Olá {nome_cliente}, sua compra do *{nome_produto}* foi aprovada.",
-    "Se o acesso for reenviado pela Cakto, este evento pode chegar novamente; o NexusZAP aplica deduplicação por pedido e evento.",
-  ].join("\n\n"),
-  envio_acesso: [
-    "*Acesso Cakto*",
-    "Olá {nome_cliente}, seu acesso ao *{nome_produto}* foi liberado.",
-    "Acesse pelo link informado: {link_acesso}",
-  ].join("\n\n"),
-  pagamento_recusado: [
-    "*Pagamento recusado*",
-    "Olá {nome_cliente}, não conseguimos aprovar o pagamento do *{nome_produto}*.",
-    "Você pode tentar novamente pelo checkout: {link_checkout}",
-  ].join("\n\n"),
+  pedido_pago: WEBHOOK_DEFAULT_TEMPLATE_BODIES.pedido_pago,
+  envio_acesso: WEBHOOK_DEFAULT_TEMPLATE_BODIES.envio_acesso,
+  pagamento_recusado: WEBHOOK_DEFAULT_TEMPLATE_BODIES.pagamento_recusado,
 };
 
 const CAKTO_EVENT_ALIASES: Record<string, SupportedIntegrationEventSlug> = {
