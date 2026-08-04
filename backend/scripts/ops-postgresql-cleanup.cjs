@@ -133,8 +133,12 @@ assert.ok(
   "install.sh deve exibir validacoes de frontend, backend e portas"
 );
 assert.ok(
-  read("install.sh").includes("Nginx/Certbot apontando para 127.0.0.1:${FRONTEND_PORT}"),
-  "install.sh deve orientar Nginx/Certbot no host para HTTPS"
+  functionBody(read("install.sh"), "configure_domain_https").includes("certbot --nginx --non-interactive --agree-tos"),
+  "install.sh deve automatizar HTTPS com Certbot nao interativo"
+);
+assert.ok(
+  functionBody(read("install.sh"), "configure_domain_https").includes("proxy_pass http://127.0.0.1:${frontend_port}"),
+  "install.sh deve configurar Nginx para o frontend Docker"
 );
 assert.ok(
   read("docker-compose.yml").includes('${FRONTEND_HTTP_PORT:-8081}:80'),

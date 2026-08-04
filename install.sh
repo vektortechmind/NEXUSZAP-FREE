@@ -378,6 +378,64 @@ ensure_bootstrap_app_url() {
   echo "APP_URL nao definido. Usando bootstrap temporario ${bootstrap_url} ate a configuracao final do dominio/API."
 }
 
+configure_domain_https() {
+  local frontend_port="$1"
+  local domain=""
+  local email=""
+  local answer=""
+
+  if ! is_debian_ubuntu; then
+    echo "Configuracao automatica de Nginx/Certbot disponivel apenas para Debian/Ubuntu."
+    return 0
+  fi
+
+  read -r -p "Configurar dominio e HTTPS automaticamente agora? [s/N] " answer
+  [[ "$answer" =~ ^[sS]$ ]] || return 0
+
+  read -r -p "Dominio publico (ex.: painel.exemplo.com): " domain
+  if [[ ! "$domain" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]]; then
+    echo "ERRO: dominio invalido." >&2
+    return 1
+  fi
+  if ! getent ahostsv4 "$domain" >/dev/null 2>&1; then
+    echo "ERRO: o dominio nao possui registro IPv4 resolvivel nesta VPS." >&2
+    return 1
+  fi
+
+  read -r -p "E-mail para avisos do Let's Encrypt: " email
+  if [[ ! "$email" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]]; then
+    echo "ERRO: informe um e-mail valido para o certificado." >&2
+    return 1
+  fi
+
+  sudo_cmd apt-get update
+  sudo_cmd apt-get install -y nginx certbot python3-certbot-nginx
+  sudo_cmd tee /etc/nginx/sites-available/nexuszap >/dev/null <<EOF
+server {
+    listen 80;
+    server_name ${domain};
+
+    location / {
+        proxy_pass http://127.0.0.1:${frontend_port};
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+}
+EOF
+  sudo_cmd ln -sfn /etc/nginx/sites-available/nexuszap /etc/nginx/sites-enabled/nexuszap
+  sudo_cmd rm -f /etc/nginx/sites-enabled/default
+  sudo_cmd nginx -t
+  sudo_cmd systemctl enable --now nginx
+  sudo_cmd certbot --nginx --non-interactive --agree-tos --email "$email" --redirect -d "$domain"
+  env_set APP_URL "https://${domain}"
+  echo "HTTPS configurado: https://${domain}"
+}
+
 ensure_env() {
   if [[ -f "backend/.env" ]]; then
     echo "backend/.env ja existe. Mantendo configuracao atual."
@@ -500,6 +558,7 @@ if docker_compose_available; then
   echo "Para HTTPS em producao, deixe 80/443 livres no host e use Nginx/Certbot apontando para 127.0.0.1:${FRONTEND_PORT}."
   echo "Em dominio unico, nao crie frontend/.env.production: o painel usa /api relativo pelo Nginx interno do container."
   echo "Use VITE_API_URL apenas quando a API estiver em origem separada do painel."
+  configure_domain_https "$FRONTEND_PORT"
 else
   echo "Docker Compose nao encontrado. Instale Docker Compose e rode install.sh novamente na VPS."
 fi
