@@ -245,11 +245,11 @@ test("webhooks section exposes generic, getfy, and cakto preset cards with share
     </MemoryRouter>,
   );
 
-  assert.match(html, /Generico/);
+  assert.match(html, /Padrão/);
   assert.match(html, /Getfy/);
   assert.match(html, /Cakto/);
-  assert.match(html, /Mesmo webhook generico, com eventos e mapeamento prontos para Getfy/);
-  assert.match(html, /Mesmo webhook generico, com preset Cakto e compatibilidade documentada/);
+  assert.match(html, /Eventos e mapeamento prontos para integrar com a Getfy/);
+  assert.match(html, /Preset Cakto com compatibilidade e eventos prontos para uso/);
   assert.match(html, /Checkout principal/);
   assert.match(html, /Getfy/);
   assert.match(html, /https:\/\/painel\.exemplo\.com\/api\/webhooks\/secret-token/);
@@ -257,6 +257,9 @@ test("webhooks section exposes generic, getfy, and cakto preset cards with share
   assert.match(html, /Slot 1 - Vendas - CONNECTED/);
   assert.match(html, /Abrir documentação/);
   assert.match(html, new RegExp(`href="${WEBHOOK_DOCUMENTATION_ROUTE}"`));
+  assert.match(html, /Para que servem os eventos/);
+  assert.match(html, /Cada evento representa uma etapa da venda/);
+  assert.match(html, /mensagens extras ativas/);
   assert.doesNotMatch(html, /\/api\/webhooks\/getfy/);
   assert.doesNotMatch(html, /\/api\/webhooks\/cakto/);
   assert.doesNotMatch(html, /Arquivar/i);

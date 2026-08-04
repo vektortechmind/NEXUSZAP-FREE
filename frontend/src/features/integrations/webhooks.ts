@@ -85,18 +85,18 @@ export const EMPTY_WEBHOOK_ENDPOINTS_WORKSPACE: WebhookEndpointsWorkspace = {
 export const WEBHOOK_PROVIDER_PRESET_CARDS: readonly WebhookProviderPresetCard[] = [
   {
     sourceType: "generic",
-    title: "Generico",
+    title: "Padrão",
     description: "Endpoint flexivel para qualquer sistema com payload compativel.",
   },
   {
     sourceType: "getfy",
     title: "Getfy",
-    description: "Mesmo webhook generico, com eventos e mapeamento prontos para Getfy.",
+    description: "Eventos e mapeamento prontos para integrar com a Getfy.",
   },
   {
     sourceType: "cakto",
     title: "Cakto",
-    description: "Mesmo webhook generico, com preset Cakto e compatibilidade documentada.",
+    description: "Preset Cakto com compatibilidade e eventos prontos para uso.",
   },
 ] as const;
 
@@ -128,7 +128,7 @@ export function formatWebhookSourceType(sourceType: WebhookSourceType): string {
       return "Cakto";
     case "generic":
     default:
-      return "Generico";
+      return "Padrão";
   }
 }
 

@@ -71,7 +71,7 @@ export function IntegracoesWebhooksDocumentacao() {
           <div className="max-w-4xl">
             <p className="text-sm font-semibold uppercase tracking-[0.2em] text-emerald-700 dark:text-emerald-400">Documentacao tecnica de webhooks</p>
             <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 dark:text-slate-50 sm:text-4xl">Contrato publico dos Webhooks NexusZAP</h1>
-            <p className="mt-4 max-w-3xl text-sm leading-7 text-slate-700 dark:text-slate-300">Use esta pagina para configurar sistemas externos que enviam eventos para webhooks criados no painel. O webhook tem URL propria, Bearer token separado, instancia padrao, override opcional por evento, delay por evento, templates editaveis e historico operacional.</p>
+            <p className="mt-4 max-w-3xl text-sm leading-7 text-slate-700 dark:text-slate-300">Use esta pagina para configurar sistemas externos que enviam eventos para webhooks criados no painel. Eventos como pedido pendente, Pix ou boleto gerado, pagamento aprovado, envio de acesso, carrinho abandonado e atualizacoes de assinatura disparam as mensagens definidas para cada etapa. O webhook tem URL propria, Bearer token separado, instancia padrao, override opcional por evento, delay por evento, templates editaveis e historico operacional.</p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row lg:flex-col lg:items-stretch">
             <Link to="/integracoes" className={docsButtonClassName}>

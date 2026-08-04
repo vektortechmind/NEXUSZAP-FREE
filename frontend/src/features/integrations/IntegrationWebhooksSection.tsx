@@ -349,6 +349,9 @@ export function IntegrationWebhooksSection({
           {instances.length === 0 ? (
             <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Cadastre uma instância WhatsApp para criar webhooks.</p>
           ) : null}
+          <InlineAlert className="mt-4" tone="info" title="Para que servem os eventos">
+            Cada evento representa uma etapa da venda: pedido pendente inicia o contato; Pix ou boleto gerado envia a cobrança; pagamento aprovado confirma a compra; envio de acesso entrega o produto; carrinho abandonado recupera a venda; e assinaturas acompanham renovação, cancelamento e atraso. Quando ele chega, dispara a mensagem principal e as mensagens extras ativas que você configurou.
+          </InlineAlert>
           <div className="mt-4 grid gap-3 md:grid-cols-3">
             {WEBHOOK_PROVIDER_PRESET_CARDS.map((preset) => (
               <button
