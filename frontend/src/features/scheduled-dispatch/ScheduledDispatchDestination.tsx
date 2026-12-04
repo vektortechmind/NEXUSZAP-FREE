@@ -1,4 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
+import { RefreshCw } from "lucide-react";
 import { Button } from "../../components/ui/Button";
 import { InlineAlert } from "../../components/ui/InlineAlert";
 import { Input } from "../../components/ui/Input";
@@ -24,6 +25,8 @@ type ScheduledDispatchDestinationProps = {
   textareaClassName: string;
   onInstanceChange: (instanceId: string) => void;
   onGroupSearchChange: (value: string) => void;
+  onSyncGroups: () => void;
+  syncingGroups: boolean;
 };
 
 export function ScheduledDispatchDestination({
@@ -44,6 +47,8 @@ export function ScheduledDispatchDestination({
   textareaClassName,
   onInstanceChange,
   onGroupSearchChange,
+  onSyncGroups,
+  syncingGroups,
 }: ScheduledDispatchDestinationProps) {
   return (
     <div className="space-y-4">
@@ -79,7 +84,15 @@ export function ScheduledDispatchDestination({
         </div>
       ) : (
         <div className="space-y-4">
-          <Input label="Buscar grupo" placeholder="Nome do grupo ou JID" value={groupSearch} onChange={(event) => onGroupSearchChange(event.target.value)} />
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="min-w-0 flex-1">
+              <Input label="Buscar grupo" placeholder="Nome do grupo ou JID" value={groupSearch} onChange={(event) => onGroupSearchChange(event.target.value)} />
+            </div>
+            <Button variant="secondary" onClick={onSyncGroups} disabled={!draft.instanceId} loading={syncingGroups} className="shrink-0">
+              <RefreshCw size={16} aria-hidden="true" />
+              Sincronizar grupos
+            </Button>
+          </div>
           {validation.groupJids ? <InlineAlert tone="warning">{validation.groupJids}</InlineAlert> : null}
           {groupsError ? <InlineAlert tone="danger">{groupsError}</InlineAlert> : null}
           {loadingGroups ? <InlineAlert tone="info">Carregando grupos da instancia selecionada...</InlineAlert> : null}

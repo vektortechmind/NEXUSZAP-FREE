@@ -26,7 +26,7 @@ export function ScheduledDispatchCampaignSummaries({ summaries, cancellingCampai
             <span>Enviados <strong className="block text-slate-900 dark:text-slate-100">{summary.sent}</strong></span><span>Pendentes <strong className="block text-slate-900 dark:text-slate-100">{summary.scheduled}</strong></span><span>Falhos <strong className="block text-slate-900 dark:text-slate-100">{summary.failed}</strong></span><span>Cancelados <strong className="block text-slate-900 dark:text-slate-100">{summary.cancelled}</strong></span><span>Processando <strong className="block text-slate-900 dark:text-slate-100">{summary.processing}</strong></span>
           </div>
           <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Janela: {formatScheduledDispatchDateTime(summary.firstScheduledAt)} ate {formatScheduledDispatchDateTime(summary.lastScheduledAt)}</p>
-          {summary.scheduled > 0 ? <div className="mt-3 flex justify-end"><Button size="sm" variant="secondary" onClick={() => onCancelCampaign(summary)} loading={cancellingCampaignId === summary.campaignId} disabled={cancellingCampaignId !== null && cancellingCampaignId !== summary.campaignId}>Cancelar campanha</Button></div> : null}
+          {summary.scheduled > 0 ? <div className="mt-3 flex justify-end"><Button size="sm" variant="danger" onClick={() => onCancelCampaign(summary)} loading={cancellingCampaignId === summary.campaignId} disabled={cancellingCampaignId !== null && cancellingCampaignId !== summary.campaignId}>Cancelar campanha</Button></div> : null}
         </div>
       ))}
     </div>

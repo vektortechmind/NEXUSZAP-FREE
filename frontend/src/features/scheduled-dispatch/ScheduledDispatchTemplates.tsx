@@ -35,7 +35,7 @@ export function ScheduledDispatchTemplates({ templates, selectedTemplateId, temp
       <Button size="sm" variant="secondary" onClick={onApply} disabled={!selectedTemplateId}>Aplicar template</Button>
       <Button size="sm" variant="secondary" onClick={() => onSave("create")} loading={saving}>Salvar como template</Button>
       <Button size="sm" variant="secondary" onClick={() => onSave("update")} disabled={!selectedTemplateId} loading={saving}>Atualizar template</Button>
-      <Button size="sm" variant="secondary" onClick={onDelete} disabled={!selectedTemplateId} loading={deleting}>Excluir template</Button>
+      <Button size="sm" variant="danger" onClick={onDelete} disabled={!selectedTemplateId} loading={deleting}>Excluir template</Button>
     </div>
     <p className="rounded-lg border border-dashed border-slate-300 px-3 py-2.5 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">Salvar como template guarda o conteudo atual do disparo, incluindo mensagem, midia e botoes.</p>
   </div>;
