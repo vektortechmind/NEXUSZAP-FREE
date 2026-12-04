@@ -112,7 +112,10 @@ test("successful scheduled dispatch reset clears previous recipients and content
     deliveryMode: "immediate" as const,
   };
 
-  const next = resetScheduledDispatchDraftAfterSubmit(submitted, new Date("2026-06-16T10:00:00.000Z"));
+  // Horario local: o draft usa datetime-local e o resultado nao pode depender do
+  // fuso da maquina (com instante UTC o teste falhava em runner UTC do CI).
+  const resetBase = new Date(2026, 5, 16, 10, 0, 0);
+  const next = resetScheduledDispatchDraftAfterSubmit(submitted, resetBase);
 
   assert.equal(next.instanceId, "instance-a");
   assert.equal(next.targetType, "group");
@@ -130,7 +133,7 @@ test("successful scheduled dispatch reset clears previous recipients and content
   assert.equal(next.mediaFileName, "");
   assert.deepEqual(next.buttons, []);
   assert.equal(next.deliveryMode, "scheduled");
-  assert.equal(next.scheduledAt, "2026-06-16T07:15");
+  assert.equal(next.scheduledAt, "2026-06-16T10:15");
 });
 
 test("phone parsing removes separators and duplicates", () => {
