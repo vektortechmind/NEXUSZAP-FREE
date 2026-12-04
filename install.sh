@@ -378,6 +378,24 @@ ensure_bootstrap_app_url() {
   echo "APP_URL nao definido. Usando bootstrap temporario ${bootstrap_url} ate a configuracao final do dominio/API."
 }
 
+ensure_compose_db_env() {
+  local current
+  current="$(grep -E '^POSTGRES_PASSWORD=' .env 2>/dev/null | head -n1 | cut -d= -f2- || true)"
+  if [[ -n "$current" ]]; then
+    export POSTGRES_PASSWORD="$current"
+    return 0
+  fi
+
+  # Instalacao antiga usava credenciais fixas no compose: reaproveita a senha do
+  # volume ja inicializado (trocar agora quebraria a conexao) e orienta a rotacao.
+  compose_env_set POSTGRES_USER "nexus"
+  compose_env_set POSTGRES_PASSWORD "nexus_secret"
+  compose_env_set POSTGRES_DB "nexus_chatbot_db"
+  echo "AVISO: POSTGRES_PASSWORD definido com a senha legada do volume existente."
+  echo "Para trocar: docker compose exec postgres psql -U nexus -d nexus_chatbot_db -c \"ALTER USER nexus WITH PASSWORD 'NOVA_SENHA';\""
+  echo "Depois atualize POSTGRES_PASSWORD no .env do projeto e rode docker compose up -d."
+}
+
 configure_domain_https() {
   local frontend_port="$1"
   local domain=""
@@ -420,10 +438,13 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For \$remote_addr;
         proxy_set_header X-Forwarded-Proto \$scheme;
         proxy_set_header Upgrade \$http_upgrade;
         proxy_set_header Connection "upgrade";
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
     }
 }
 EOF
@@ -444,15 +465,21 @@ ensure_env() {
 
   mkdir -p backend
 
-  local jwt_secret encryption_key admin_password setup_token
+  local jwt_secret encryption_key admin_password setup_token db_password
   jwt_secret="$(random_key)"
   encryption_key="$(random_key)"
   admin_password="$(random_password)"
   setup_token="$(random_url_token)"
+  db_password="$(node -e "console.log(require('crypto').randomBytes(24).toString('hex'))")"
+
+  # Postgres: senha obrigatoria vem do .env do projeto (nunca fixa no repositorio).
+  compose_env_set POSTGRES_USER "nexus"
+  compose_env_set POSTGRES_PASSWORD "$db_password"
+  compose_env_set POSTGRES_DB "nexus_chatbot_db"
 
   cat > backend/.env <<EOF
 NODE_ENV="production"
-DATABASE_URL="postgresql://nexus:nexus_secret@localhost:5432/nexus_chatbot_db?schema=public"
+DATABASE_URL="postgresql://nexus:${db_password}@localhost:5432/nexus_chatbot_db?schema=public"
 PORT=3000
 JWT_SECRET="$jwt_secret"
 ENCRYPTION_KEY="$encryption_key"
@@ -464,6 +491,7 @@ APP_URL=""
 SETUP_TOKEN="$setup_token"
 SETUP_COMPLETED="false"
 FRONTEND_HTTP_PORT="8081"
+LOG_RETENTION_DAYS="30"
 GITHUB_REPO="vektortechmind/NEXUSZAP-FREE"
 EOF
 
@@ -472,6 +500,7 @@ EOF
   echo "backend/.env criado automaticamente."
   echo "Token de setup: $setup_token"
   echo "Use o link /criar-admin exibido ao final da instalacao para definir o primeiro administrador."
+  echo "A senha do admin sera gravada como hash scrypt no primeiro boot (nunca em texto puro)."
 }
 
 load_env() {
@@ -529,6 +558,7 @@ echo ""
 echo "[5/5] Subindo stack Docker, se Docker estiver disponivel..."
 if docker_compose_available; then
   load_env
+  ensure_compose_db_env
   ensure_frontend_port
   ensure_bootstrap_app_url
   docker_compose up -d --build
@@ -536,8 +566,9 @@ if docker_compose_available; then
   PUBLIC_IP="$(public_ip)"
   FRONTEND_PORT="${FRONTEND_HTTP_PORT:-8081}"
   PUBLIC_BASE_URL="$(public_base_url "$PUBLIC_IP")"
-  SETUP_URL="${PUBLIC_BASE_URL}/docker-setup?token=${SETUP_TOKEN:-}"
-  ADMIN_URL="${PUBLIC_BASE_URL}/criar-admin?token=${SETUP_TOKEN:-}"
+  # O token nao vai na URL impressa: o historico do terminal nao deve guarda-lo.
+  SETUP_URL="${PUBLIC_BASE_URL}/docker-setup"
+  ADMIN_URL="${PUBLIC_BASE_URL}/criar-admin"
   echo "Stack Docker iniciada."
   echo ""
   echo "URLs internas/publicadas da stack Docker:"
@@ -546,6 +577,9 @@ if docker_compose_available; then
   echo ""
   echo "Abra a configuracao inicial no navegador:"
   echo "$SETUP_URL"
+  echo ""
+  echo "Informe o SETUP_TOKEN lendo backend/.env (nao e impresso aqui):"
+  echo "  grep '^SETUP_TOKEN=' backend/.env"
   echo ""
   echo "Depois crie o primeiro administrador:"
   echo "$ADMIN_URL"

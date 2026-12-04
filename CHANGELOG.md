@@ -4,6 +4,24 @@ Todas as mudanças relevantes deste projeto serão documentadas neste arquivo.
 
 ## [Unreleased]
 
+### Security
+
+- Sessao JWT passa a expirar em 12 h e a ser revogada em logout e troca de senha (`SESSION_VERSION` no `.env`), com `jti` por token.
+- Dependencias atualizadas: `npm run audit:security` fica verde (0 high/critical) com overrides de `fast-uri`, `ws`, `sharp` e `effect`; `ts-node-dev` trocado por `tsx`.
+- Senha do admin gravada como `ADMIN_PASSWORD_HASH` (scrypt); migracao automatica no boot remove o texto puro do `.env`.
+- `trustProxy` deixa de aceitar valor booleano/numero (CVE-2026-16732): o backend confia apenas no peer interno imediato; login tem backoff por conta alem do limite por IP real.
+- `SETUP_TOKEN` so e aceito no header `X-Setup-Token`, com comparacao de tempo constante; `/api/setup/status` deixa de validar palpite de token e o front remove `?token=` da barra.
+- `scripts/setup-env.sh` passa a gerar `SETUP_TOKEN`, `APP_URL`, `ADMIN_SETUP_REQUIRED` e `SETUP_COMPLETED`.
+- `docker-compose.yml` deixa de fixar a senha do Postgres: `POSTGRES_*` vem do `.env` (com instrucoes de `ALTER USER` para volumes existentes).
+- `/api/health` responde so `{ ok, ts }`; diagnostico completo exige JWT em `/api/health/diagnostics`.
+- Isencoes de CSRF/Origin reduzidas e comentadas; troca de senha valida CSRF na propria rota.
+- Nginx do painel envia headers de seguranca (nosniff, Referrer-Policy, X-Frame-Options, Permissions-Policy, CSP) e limita corpo a 6 MB.
+- `localhost:5173` deixa de ser origem aceita em producao.
+- Containers com `no-new-privileges`; backend com `cap_drop: ALL`.
+- Expurgo LGPD de replay keys e logs de ingresso/dispatch a cada 6 h (`LOG_RETENTION_DAYS`), com indice para o job.
+- Comparacao do hash de token de webhook com `timingSafeEqual`; `sanitizeFilename` recusa `.`/`..`.
+- Helper opcional de escopo por instancia (`assertInstanceAllowed`) para quando houver mais de um operador.
+
 ## [1.0.20] - 2026-08-04
 
 ### Changed

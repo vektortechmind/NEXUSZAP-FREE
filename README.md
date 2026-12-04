@@ -90,18 +90,18 @@ Quer usar o NexusZAP sem lidar com a parte técnica da instalação? O projeto �
 Ao final da instalacao, acesse a URL exibida no terminal:
 
 ```text
-http://SEU_IP:8081/docker-setup?token=SEU_TOKEN
+http://SEU_IP:8081/docker-setup
 ```
 
-Informe o dominio publico do painel/API. Essa etapa ajusta `APP_URL`, `CORS_ORIGINS` e finaliza a configuracao inicial.
+Informe o token `SETUP_TOKEN` (leia em `backend/.env` com `grep '^SETUP_TOKEN=' backend/.env`) e o dominio publico do painel/API. Essa etapa ajusta `APP_URL`, `CORS_ORIGINS` e finaliza a configuracao inicial.
 
 Depois crie o primeiro administrador:
 
 ```text
-http://SEU_DOMINIO/criar-admin?token=SEU_TOKEN
+http://SEU_DOMINIO/criar-admin
 ```
 
-Enquanto o primeiro administrador nao for criado, o login normal fica bloqueado por seguranca.
+O token nunca e aceito pela API em query string (somente no header `X-Setup-Token`); se a pagina receber `?token=`, ela guarda o valor na sessao do navegador e remove da barra de enderecos. Enquanto o primeiro administrador nao for criado, o login normal fica bloqueado por seguranca.
 
 ## HTTPS em producao com Nginx
 
@@ -127,7 +127,8 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # Sobrescreve (nao anexa): o backend confia no IP do proxy e recusa XFF forjado.
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
@@ -361,6 +362,17 @@ Nunca commite arquivos locais ou sensiveis, como:
 - `node_modules`
 - `dist`
 - tokens, segredos ou credenciais exportadas do painel
+
+Praticas aplicadas nesta versao:
+
+- a senha do painel fica em `ADMIN_PASSWORD_HASH` (scrypt). No primeiro boot, um `ADMIN_PASSWORD` legado e migrado para hash e apagado do arquivo; senhas legadas fora da politica sao migradas com aviso e devem ser trocadas no painel;
+- `SETUP_TOKEN` so vale no header `X-Setup-Token`; `GET /api/setup/status` nao confirma se um token existe;
+- sessao JWT expira em 12 h e e revogada em logout/troca de senha (`SESSION_VERSION` no `.env`);
+- login tem limite por IP real (atras de Nginx com `X-Forwarded-For $remote_addr`) e bloqueio por conta (5 falhas = 15 min);
+- `/api/health` responde apenas `{ ok, ts }`; diagnostico completo fica em `/api/health/diagnostics` com JWT;
+- dados operacionais (replay keys e logs de ingresso/dispatch) sao expurgados a cada 6 h conforme `LOG_RETENTION_DAYS` (padrao 30 dias);
+- o gate de dependencias roda com `npm run audit:security` (exige `npm_execpath`, por isso nao rode com `node scripts/audit-security.mjs` direto);
+- containers usam `no-new-privileges`; o backend roda com `cap_drop: ALL`.
 
 ## Licenca
 

@@ -1,9 +1,26 @@
-import { FastifyInstance, FastifyRequest } from "fastify";
+import { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { env } from "../config/env";
 import { z } from "zod";
 import { csrfCookieName, generateCsrfToken, verifyCsrf, verifyCsrfStrict, verifyJwt } from "../security/middlewares";
 import { timingSafeEqual } from "crypto";
-import { getAdminCredentials, isAdminSetupRequired, updateEnvFile } from "../services/setup.service";
+import { getAdminEmail, isAdminSetupRequired, updateEnvFile } from "../services/setup.service";
+import {
+  getStoredAdminPasswordHash,
+  migratePlaintextAdminPassword,
+  setAdminPassword,
+  verifyAdminPassword
+} from "../services/adminPassword.service";
+import {
+  buildSessionPayload,
+  bumpSessionVersion,
+  getSessionVersion,
+  sessionExpiresIn
+} from "../services/session.service";
+import {
+  getLoginLockStatus,
+  registerLoginFailure,
+  resetLoginFailures
+} from "../services/loginThrottle.service";
 
 const loginSchema = z.object({
   email: z.string().trim().email().max(254),
@@ -45,6 +62,14 @@ function isSecureRequest(request: FastifyRequest): boolean {
   return proto?.split(",")[0]?.trim() === "https";
 }
 
+function lockResponse(reply: FastifyReply, retryAfterMs: number) {
+  const retryAfterSeconds = Math.max(1, Math.ceil(retryAfterMs / 1000));
+  reply.header("Retry-After", String(retryAfterSeconds));
+  return reply.status(429).send({
+    error: `Muitas tentativas. Tente novamente em ${Math.ceil(retryAfterSeconds / 60)} minuto(s).`
+  });
+}
+
 export async function authRoutes(fastify: FastifyInstance) {
   /** Limite por IP: evita brute force sem bloquear testes legítimos (dev incluso) */
   fastify.post("/login", {
@@ -55,41 +80,71 @@ export async function authRoutes(fastify: FastifyInstance) {
       }
     }
   }, async (request, reply) => {
-    try {
-      const { email, password } = loginSchema.parse(request.body);
-      if (isAdminSetupRequired()) {
-        return reply.status(403).send({ error: "Crie o primeiro administrador antes de entrar no painel." });
-      }
-      
-      const admin = getAdminCredentials();
-      if (!safeEqual(email, admin.email) || !safeEqual(password, admin.password)) {
-        return reply.status(401).send({ error: "Credenciais inválidas" });
-      }
-
-      const token = fastify.jwt.sign({ email, role: "admin" });
-      const csrfToken = generateCsrfToken();
-      const secureCookie = env.NODE_ENV === "production" && isSecureRequest(request);
-      
-      reply.setCookie("token", token, {
-        path: "/",
-        httpOnly: true,
-        secure: secureCookie,
-        sameSite: secureCookie ? "strict" : "lax",
-        maxAge: 12 * 60 * 60 // 12 horas
-      });
-
-      reply.setCookie(csrfCookieName, csrfToken, {
-        path: "/",
-        httpOnly: false,
-        secure: secureCookie,
-        sameSite: secureCookie ? "strict" : "lax",
-        maxAge: 12 * 60 * 60
-      });
-
-      return reply.send({ success: true, message: "Autenticado com sucesso", csrfToken, user: { email, role: "admin" } });
-    } catch (error) {
-       return reply.status(400).send({ error: "Inputs ou credenciais inválidas" });
+    const parsed = loginSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: "Inputs ou credenciais inválidas" });
     }
+
+    const { email, password } = parsed.data;
+    if (isAdminSetupRequired()) {
+      return reply.status(403).send({ error: "Crie o primeiro administrador antes de entrar no painel." });
+    }
+
+    // Backoff por conta, independente do IP: 5 falhas bloqueiam por 15 minutos.
+    const lockStatus = getLoginLockStatus(email);
+    if (lockStatus.locked) {
+      return lockResponse(reply, lockStatus.retryAfterMs);
+    }
+
+    if (!getStoredAdminPasswordHash()) {
+      await migratePlaintextAdminPassword(fastify.log);
+    }
+
+    const adminEmail = getAdminEmail();
+    const emailMatches = safeEqual(email, adminEmail);
+    const passwordMatches = await verifyAdminPassword(password, getStoredAdminPasswordHash());
+
+    if (!emailMatches || !passwordMatches) {
+      const failure = registerLoginFailure(email);
+      fastify.log.warn({ code: "ADMIN_LOGIN_FAILED" }, "tentativa de login do painel recusada");
+      if (failure.locked) {
+        return lockResponse(reply, failure.retryAfterMs);
+      }
+      return reply.status(401).send({ error: "Credenciais inválidas" });
+    }
+
+    resetLoginFailures(email);
+
+    const sessionVersion = await getSessionVersion();
+    const token = fastify.jwt.sign(
+      buildSessionPayload({ email: adminEmail, role: "admin", sessionVersion }),
+      { expiresIn: sessionExpiresIn() }
+    );
+    const csrfToken = generateCsrfToken();
+    const secureCookie = env.NODE_ENV === "production" && isSecureRequest(request);
+
+    reply.setCookie("token", token, {
+      path: "/",
+      httpOnly: true,
+      secure: secureCookie,
+      sameSite: secureCookie ? "strict" : "lax",
+      maxAge: 12 * 60 * 60 // 12 horas
+    });
+
+    reply.setCookie(csrfCookieName, csrfToken, {
+      path: "/",
+      httpOnly: false,
+      secure: secureCookie,
+      sameSite: secureCookie ? "strict" : "lax",
+      maxAge: 12 * 60 * 60
+    });
+
+    return reply.send({
+      success: true,
+      message: "Autenticado com sucesso",
+      csrfToken,
+      user: { email: adminEmail, role: "admin" }
+    });
   });
 
   fastify.post("/logout", {
@@ -100,7 +155,9 @@ export async function authRoutes(fastify: FastifyInstance) {
         timeWindow: "1 minute"
       }
     }
-  }, async (request, reply) => {
+  }, async (_request, reply) => {
+    // Incrementa a versão de sessão: todo token emitido antes deixa de valer.
+    bumpSessionVersion();
     reply.clearCookie("token", { path: "/" });
     reply.clearCookie(csrfCookieName, { path: "/" });
     return reply.send({ success: true });
@@ -115,24 +172,28 @@ export async function authRoutes(fastify: FastifyInstance) {
       }
     }
   }, async (request, reply) => {
-    try {
-      const { currentPassword, newPassword } = changePasswordSchema.parse(request.body);
-      const admin = getAdminCredentials();
-
-      if (!safeEqual(currentPassword, admin.password)) {
-        return reply.status(401).send({ error: "Senha atual inválida." });
-      }
-
-      updateEnvFile({ ADMIN_PASSWORD: newPassword });
-      reply.clearCookie("token", { path: "/" });
-      reply.clearCookie(csrfCookieName, { path: "/" });
-      return reply.send({ success: true, message: "Senha alterada. Entre novamente." });
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return reply.status(400).send({ error: error.issues[0]?.message ?? "Dados inválidos." });
-      }
-      return reply.status(400).send({ error: "Não foi possível alterar a senha." });
+    const parsed = changePasswordSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: parsed.error.issues[0]?.message ?? "Dados inválidos." });
     }
+
+    const { currentPassword, newPassword } = parsed.data;
+    if (!getStoredAdminPasswordHash()) {
+      await migratePlaintextAdminPassword(fastify.log);
+    }
+
+    const currentMatches = await verifyAdminPassword(currentPassword, getStoredAdminPasswordHash());
+    if (!currentMatches) {
+      return reply.status(401).send({ error: "Senha atual inválida." });
+    }
+
+    await setAdminPassword(newPassword);
+    bumpSessionVersion();
+    updateEnvFile({ ADMIN_SETUP_REQUIRED: "false", SETUP_COMPLETED: "true" });
+
+    reply.clearCookie("token", { path: "/" });
+    reply.clearCookie(csrfCookieName, { path: "/" });
+    return reply.send({ success: true, message: "Senha alterada. Entre novamente." });
   });
 
   fastify.get("/me", { preValidation: [verifyJwt] }, async (request, reply) => {
@@ -141,12 +202,14 @@ export async function authRoutes(fastify: FastifyInstance) {
 
   fastify.get("/ws-token", { preValidation: [verifyJwt] }, async (request, reply) => {
     const user = request.user as Record<string, unknown>;
+    const sessionVersion = await getSessionVersion();
     const token = fastify.jwt.sign(
       {
         email: typeof user.email === "string" ? user.email : undefined,
         role: typeof user.role === "string" ? user.role : undefined,
         instances: Array.isArray(user.instances) ? user.instances : undefined,
         instanceIds: Array.isArray(user.instanceIds) ? user.instanceIds : undefined,
+        sv: sessionVersion
       },
       { expiresIn: "5m" }
     );

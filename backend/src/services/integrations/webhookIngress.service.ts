@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "crypto";
+import { createHash, randomUUID, timingSafeEqual } from "crypto";
 import { Prisma, WebhookDispatchJobStatus, WebhookEndpointStatus, WebhookProviderSourceType, type PrismaClient } from "@prisma/client";
 import { prisma } from "../../database/prisma";
 import {
@@ -25,6 +25,15 @@ import {
 } from "./webhookProviderPreset.service";
 
 export const DEFAULT_WEBHOOK_DEDUP_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** Comparacao em tempo constante do hash SHA-256 do token do webhook. */
+function tokenHashMatches(token: string, tokenHash: string): boolean {
+  if (typeof token !== "string" || typeof tokenHash !== "string") return false;
+  const expected = Buffer.from(hashIntegrationToken(token), "hex");
+  const stored = Buffer.from(tokenHash, "hex");
+  if (expected.length === 0 || expected.length !== stored.length) return false;
+  return timingSafeEqual(expected, stored);
+}
 
 type WebhookEndpointWithSettings = {
   id: string;
@@ -395,7 +404,7 @@ export function createWebhookIngressService(deps: WebhookIngressDeps = {}) {
     if (!webhookId || input.tokenCandidates.length === 0) throw new InvalidWebhookTokenError();
     const webhook = await store.findWebhookById(webhookId);
     if (!webhook) throw new InvalidWebhookTokenError();
-    const matchedToken = input.tokenCandidates.find((token) => hashIntegrationToken(token) === webhook.tokenHash);
+    const matchedToken = input.tokenCandidates.find((token) => tokenHashMatches(token, webhook.tokenHash));
     if (!matchedToken) {
       throw new WebhookBearerTokenMismatchError();
     }

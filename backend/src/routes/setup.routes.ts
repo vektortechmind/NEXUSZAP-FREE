@@ -1,4 +1,4 @@
-import { FastifyInstance } from "fastify";
+import { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
   getSetupStatus,
@@ -13,8 +13,9 @@ import {
   updateEnvFile,
   updateFrontendProductionApiUrl
 } from "../services/setup.service";
+import { setAdminPassword } from "../services/adminPassword.service";
 
-const tokenSchema = z.string().min(16).max(256).optional();
+const SETUP_TOKEN_HEADER = "x-setup-token";
 
 const optionalDomainSchema = z.preprocess(
   (value) => (typeof value === "string" && value.trim().length === 0 ? undefined : value),
@@ -23,15 +24,13 @@ const optionalDomainSchema = z.preprocess(
 
 const dockerSetupSchema = z.object({
   apiDomain: z.string().trim().min(3).max(253),
-  panelDomain: optionalDomainSchema,
-  token: tokenSchema
+  panelDomain: optionalDomainSchema
 });
 
 const adminSetupSchema = z.object({
   email: z.string().trim().email().max(254),
   password: z.string().min(12).max(256),
-  confirmPassword: z.string().min(12).max(256),
-  token: tokenSchema
+  confirmPassword: z.string().min(12).max(256)
 }).superRefine((value, ctx) => {
   if (value.password !== value.confirmPassword) {
     ctx.addIssue({ code: "custom", path: ["confirmPassword"], message: "As senhas não conferem." });
@@ -45,13 +44,17 @@ const adminSetupSchema = z.object({
   }
 });
 
-function tokenFromQuery(query: unknown): string | undefined {
-  const parsed = z.object({ token: tokenSchema }).safeParse(query);
-  return parsed.success ? parsed.data.token : undefined;
+/** Token de setup somente por header: nunca em query string ou corpo. */
+function setupTokenFromHeader(request: FastifyRequest): string | undefined {
+  const header = request.headers[SETUP_TOKEN_HEADER];
+  const raw = Array.isArray(header) ? header[0] : header;
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  return trimmed.length > 0 && trimmed.length <= 256 ? trimmed : undefined;
 }
 
-function requireSetupToken(token: string | undefined) {
-  if (!isSetupTokenValid(token)) {
+function requireSetupToken(request: FastifyRequest) {
+  if (!isSetupTokenValid(setupTokenFromHeader(request))) {
     const error = new Error("Token de configuração inválido ou ausente.");
     error.name = "SETUP_TOKEN_INVALID";
     throw error;
@@ -67,16 +70,16 @@ function requireSetupOpen() {
 }
 
 export async function setupRoutes(fastify: FastifyInstance) {
-  fastify.get("/status", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (request) => {
-    const tokenValid = isSetupTokenValid(tokenFromQuery(request.query));
-    return { ...getSetupStatus(), tokenValid };
+  /** Nao valida palpite de token: devolve apenas o estado do setup (sem oraculo). */
+  fastify.get("/status", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async () => {
+    return getSetupStatus();
   });
 
   fastify.post("/docker", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request, reply) => {
     try {
       const body = dockerSetupSchema.parse(request.body);
       requireSetupOpen();
-      requireSetupToken(body.token);
+      requireSetupToken(request);
 
       const appUrl = normalizePublicUrl(body.apiDomain);
       const panelUrl = body.panelDomain ? normalizePublicUrl(body.panelDomain) : null;
@@ -91,13 +94,22 @@ export async function setupRoutes(fastify: FastifyInstance) {
       updateFrontendProductionApiUrl(appUrl, panelUrl);
 
       const nextBaseUrl = panelUrl ?? appUrl;
-      return reply.send({ success: true, appUrl, panelUrl, nextUrl: `${nextBaseUrl}/criar-admin?token=${body.token}` });
+      return reply.send({
+        success: true,
+        appUrl,
+        panelUrl,
+        // Sem token na URL: o frontend mantem o token em sessionStorage.
+        nextUrl: `${nextBaseUrl}/criar-admin`
+      });
     } catch (error) {
       if (error instanceof Error && error.name === "SETUP_CLOSED") {
         return reply.status(409).send({ error: error.message });
       }
       if (error instanceof Error && error.name === "SETUP_TOKEN_INVALID") {
         return reply.status(403).send({ error: error.message });
+      }
+      if (error instanceof z.ZodError) {
+        return reply.status(400).send({ error: error.issues[0]?.message ?? "Configuração inválida." });
       }
       return reply.status(400).send({ error: error instanceof Error ? error.message : "Configuração inválida." });
     }
@@ -107,19 +119,21 @@ export async function setupRoutes(fastify: FastifyInstance) {
     try {
       const body = adminSetupSchema.parse(request.body);
       requireSetupOpen();
-      requireSetupToken(body.token);
+      requireSetupToken(request);
 
       if (!isAdminSetupRequired()) {
         return reply.status(409).send({ error: "Administrador inicial já foi configurado." });
       }
 
+      // Grava somente o hash scrypt da senha; texto puro nunca e persistido.
+      await setAdminPassword(body.password);
+
       updateEnvFile({
         ADMIN_EMAIL: body.email,
-        ADMIN_PASSWORD: body.password,
         ADMIN_SETUP_REQUIRED: "false",
         SETUP_COMPLETED: "true"
       });
-      removeEnvKeys(["SETUP_TOKEN"]);
+      removeEnvKeys(["SETUP_TOKEN", "ADMIN_PASSWORD"]);
 
       return reply.send({ success: true, loginUrl: "/login" });
     } catch (error) {

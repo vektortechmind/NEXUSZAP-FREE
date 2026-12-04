@@ -9,7 +9,7 @@
     "test": "node scripts/run-test-suite.cjs",
     "pretypecheck": "prisma generate",
     "typecheck": "tsc --noEmit",
-    "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
+    "dev": "node scripts/dev.cjs",
     "prebuild": "prisma generate",
     "build": "tsc",
     "start:prod": "node dist/server.js",
@@ -22,7 +22,8 @@
     "test:instance-cards": "node scripts/instance-cards-api.cjs",
     "integration:dispatch:retry": "node scripts/integration-dispatch-retry-worker.cjs",
     "db:migrate:dev": "prisma migrate dev",
-    "db:migrate:deploy": "prisma migrate deploy"
+    "db:migrate:deploy": "prisma migrate deploy",
+    "predev": "prisma generate"
   },
   "keywords": [],
   "author": "",
@@ -56,25 +57,26 @@
     "@types/node": "^25.9.3",
     "@types/node-cache": "^4.1.3",
     "@types/pg": "^8.20.0",
-    "prisma": "^7.9.1",
+    "prisma": "^7.10.1",
     "socket.io-client": "^4.8.3",
     "ts-node": "^10.9.2",
-    "ts-node-dev": "^2.0.0",
+    "tsx": "^4.23.5",
     "typescript": "^6.0.3"
   },
   "license": "SEE LICENSE IN LICENSE.md",
   "overrides": {
     "@hono/node-server": "1.19.14",
     "@fastify/ajv-compiler": {
-      "fast-uri": "3.1.5"
+      "fast-uri": "3.1.9"
     },
-    "fast-json-stringify@6.4.0": {
-      "fast-uri": "3.1.5"
+    "fast-json-stringify": {
+      "fast-uri": "4.2.4"
     },
-    "find-my-way": "9.7.0",
-    "sharp": "0.35.3",
+    "find-my-way": "9.10.2",
+    "sharp": "0.35.6",
     "protobufjs": "7.6.5",
-    "brace-expansion": "5.0.9",
-    "socket.io-parser": "4.2.7"
+    "effect": "3.22.6",
+    "socket.io-parser": "4.2.7",
+    "ws": "8.23.1"
   }
 }

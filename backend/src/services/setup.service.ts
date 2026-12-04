@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { timingSafeEqual } from "crypto";
 
 type EnvUpdates = Record<string, string>;
 
@@ -34,15 +35,21 @@ function resolveFrontendProductionEnvPath(): string {
 }
 
 function quoteEnvValue(value: string): string {
-  return `"${value.replace(/\\/g, "\\\\").replace(/\"/g, '\\"').replace(/\$/g, "\\$").replace(/`/g, "\\`")}"`;
+  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\$/g, "\\$").replace(/`/g, "\\`")}"`;
+}
+
+/** Desfaz o escape aplicado em quoteEnvValue (`\$`, `\"`, `\\`, `` \` ``). */
+function unescapeEnvValue(value: string): string {
+  return value.replace(/\\(["`$\\])/g, "$1");
 }
 
 function parseEnvLine(line: string): { key: string; value: string } | null {
   const match = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
   if (!match) return null;
   const raw = match[2].trim();
-  const value = raw.replace(/^['\"]|['\"]$/g, "");
-  return { key: match[1], value };
+  const quoted = /^['"]/.test(raw);
+  const value = unescapeEnvValue(raw.replace(/^['"]|['"]$/g, ""));
+  return { key: match[1], value: quoted ? value : raw };
 }
 
 function readEnvFile(): string[] {
@@ -74,18 +81,24 @@ export function readEnvValue(key: string): string | undefined {
   return readEnvFileValue(key);
 }
 
-export function updateEnvFile(updates: EnvUpdates): void {
+export function updateEnvFile(updates: EnvUpdates, removeKeys: string[] = []): void {
   const envPath = resolveEnvPath();
   const dir = path.dirname(envPath);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 
   const lines = readEnvFile();
   const seen = new Set<string>();
-  const next = lines.map((line) => {
+  const removed = new Set(removeKeys);
+  const next = lines.flatMap((line) => {
     const parsed = parseEnvLine(line);
-    if (!parsed || !(parsed.key in updates)) return line;
+    if (!parsed) return [line];
+    if (removed.has(parsed.key)) {
+      delete process.env[parsed.key];
+      return [];
+    }
+    if (!(parsed.key in updates)) return [line];
     seen.add(parsed.key);
-    return `${parsed.key}=${quoteEnvValue(updates[parsed.key])}`;
+    return [`${parsed.key}=${quoteEnvValue(updates[parsed.key])}`];
   });
 
   for (const [key, value] of Object.entries(updates)) {
@@ -127,7 +140,7 @@ export function removeEnvKeys(keys: string[]): void {
   for (const key of keys) {
     delete process.env[key];
   }
-  updateKeyValueEnvFile(resolveEnvPath(), {}, keys);
+  updateEnvFile({}, keys);
 }
 
 export function updateFrontendProductionApiUrl(appUrl: string, panelUrl: string | null): void {
@@ -146,9 +159,21 @@ export function getSetupToken(): string | undefined {
   return readEnvValue("SETUP_TOKEN") || process.env.SETUP_TOKEN;
 }
 
+function safeEqualText(left: string, right: string): boolean {
+  const leftBuffer = Buffer.from(left);
+  const rightBuffer = Buffer.from(right);
+  if (leftBuffer.length !== rightBuffer.length) return false;
+  return timingSafeEqual(leftBuffer, rightBuffer);
+}
+
+/** Comparacao em tempo constante e sem revelar o formato do token esperado. */
 export function isSetupTokenValid(token: string | undefined): boolean {
   const expected = getSetupToken();
-  return Boolean(expected && token && token === expected);
+  if (!expected || expected.length < 16) return false;
+  if (typeof token !== "string") return false;
+  const provided = token.trim();
+  if (provided.length !== expected.length) return false;
+  return safeEqualText(provided, expected);
 }
 
 export function isAdminSetupRequired(): boolean {
@@ -166,11 +191,8 @@ export function isSetupOpen(): boolean {
   return Boolean(getSetupToken()) && isAdminSetupRequired() && !isSetupCompleted();
 }
 
-export function getAdminCredentials() {
-  return {
-    email: readEnvValue("ADMIN_EMAIL") ?? process.env.ADMIN_EMAIL ?? DEFAULT_ADMIN_EMAIL,
-    password: readEnvValue("ADMIN_PASSWORD") ?? process.env.ADMIN_PASSWORD ?? ""
-  };
+export function getAdminEmail(): string {
+  return readEnvValue("ADMIN_EMAIL") ?? process.env.ADMIN_EMAIL ?? DEFAULT_ADMIN_EMAIL;
 }
 
 export function getSetupStatus() {

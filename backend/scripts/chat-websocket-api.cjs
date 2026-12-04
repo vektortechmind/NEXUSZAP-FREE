@@ -101,7 +101,7 @@ async function createHarness(options = {}) {
     socketServer,
     baseUrl: `http://127.0.0.1:${address.port}`,
     tokenFor(instances) {
-      return app.jwt.sign({ email: "admin@example.com", role: "admin", instances });
+      return app.jwt.sign({ email: "admin@example.com", role: "admin", instances, sv: 1 });
     },
     tokenForPayload(payload) {
       return app.jwt.sign(payload);
@@ -130,7 +130,7 @@ async function createHarness(options = {}) {
   assert.match(invalidError.message, /Invalid token|Unauthorized/);
   invalidSocket.close();
 
-  const noInstanceSocket = connectClient(harness.baseUrl, harness.tokenForPayload({ email: "user@example.com", role: "operator" }));
+  const noInstanceSocket = connectClient(harness.baseUrl, harness.tokenForPayload({ email: "user@example.com", role: "operator", sv: 1 }));
   const noInstanceError = await waitFor(noInstanceSocket, "connect_error");
   assert.match(noInstanceError.message, /No instances available/);
   noInstanceSocket.close();

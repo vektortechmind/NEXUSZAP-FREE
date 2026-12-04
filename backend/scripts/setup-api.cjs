@@ -46,7 +46,7 @@ const { buildServer } = require("../src/server");
 
   const initialStatus = await app.inject({
     method: "GET",
-    url: "/api/setup/status?token=test-setup-token-with-enough-length"
+    url: "/api/setup/status"
   });
   assert.equal(initialStatus.statusCode, 200, initialStatus.body);
   assert.deepEqual(JSON.parse(initialStatus.body), {
@@ -55,14 +55,27 @@ const { buildServer } = require("../src/server");
     adminSetupRequired: true,
     setupTokenRequired: true,
     setupCompleted: false,
-    setupOpen: true,
-    tokenValid: true
+    setupOpen: true
   });
+
+  const tokenInQuery = await app.inject({
+    method: "GET",
+    url: "/api/setup/status?token=errado"
+  });
+  assert.deepEqual(JSON.parse(tokenInQuery.body), JSON.parse(initialStatus.body), "status nao deve validar palpite de token");
+
+  const tokenInQueryPost = await app.inject({
+    method: "POST",
+    url: "/api/setup/docker?token=test-setup-token-with-enough-length",
+    payload: { apiDomain: "api.example.com" }
+  });
+  assert.equal(tokenInQueryPost.statusCode, 403, "token apenas em query string deve ser recusado");
 
   const docker = await app.inject({
     method: "POST",
     url: "/api/setup/docker",
-    payload: { apiDomain: "api.example.com", panelDomain: "app.example.com", token: "test-setup-token-with-enough-length" }
+    headers: { "x-setup-token": "test-setup-token-with-enough-length" },
+    payload: { apiDomain: "api.example.com", panelDomain: "app.example.com" }
   });
   assert.equal(docker.statusCode, 200, docker.body);
   const envContent = fs.readFileSync(envPath, "utf8");
@@ -71,7 +84,7 @@ const { buildServer } = require("../src/server");
   assert.ok(envContent.includes('CORS_ORIGINS="http://localhost,https://app.example.com"'));
   const frontendEnvContent = fs.readFileSync(frontendEnvPath, "utf8");
   assert.ok(frontendEnvContent.includes('VITE_API_URL="https://api.example.com/api"'));
-  assert.equal(JSON.parse(docker.body).nextUrl, "https://app.example.com/criar-admin?token=test-setup-token-with-enough-length");
+  assert.equal(JSON.parse(docker.body).nextUrl, "https://app.example.com/criar-admin");
 
   const tempLogin = await app.inject({
     method: "POST",
@@ -83,11 +96,11 @@ const { buildServer } = require("../src/server");
   const admin = await app.inject({
     method: "POST",
     url: "/api/setup/admin",
+    headers: { "x-setup-token": "test-setup-token-with-enough-length" },
     payload: {
       email: "owner@example.com",
       password: "StrongPassword1!",
-      confirmPassword: "StrongPassword1!",
-      token: "test-setup-token-with-enough-length"
+      confirmPassword: "StrongPassword1!"
     }
   });
   assert.equal(admin.statusCode, 200, admin.body);
@@ -96,17 +109,20 @@ const { buildServer } = require("../src/server");
   assert.ok(postAdminEnvContent.includes('ADMIN_SETUP_REQUIRED="false"'));
   assert.ok(postAdminEnvContent.includes('SETUP_COMPLETED="true"'));
   assert.ok(!postAdminEnvContent.includes("SETUP_TOKEN="));
+  assert.ok(postAdminEnvContent.includes('ADMIN_PASSWORD_HASH="scrypt'), "admin deve ser gravado como hash scrypt");
+  assert.ok(!/^ADMIN_PASSWORD=/m.test(postAdminEnvContent), "env nao deve conter senha em texto puro");
 
   const closedDocker = await app.inject({
     method: "POST",
     url: "/api/setup/docker",
-    payload: { apiDomain: "api2.example.com", token: "test-setup-token-with-enough-length" }
+    headers: { "x-setup-token": "test-setup-token-with-enough-length" },
+    payload: { apiDomain: "api2.example.com" }
   });
   assert.equal(closedDocker.statusCode, 409, closedDocker.body);
 
   const closedStatus = await app.inject({
     method: "GET",
-    url: "/api/setup/status?token=test-setup-token-with-enough-length"
+    url: "/api/setup/status"
   });
   assert.equal(closedStatus.statusCode, 200, closedStatus.body);
   assert.deepEqual(JSON.parse(closedStatus.body), {
@@ -115,18 +131,17 @@ const { buildServer } = require("../src/server");
     adminSetupRequired: false,
     setupTokenRequired: false,
     setupCompleted: true,
-    setupOpen: false,
-    tokenValid: false
+    setupOpen: false
   });
 
   const secondAdmin = await app.inject({
     method: "POST",
     url: "/api/setup/admin",
+    headers: { "x-setup-token": "test-setup-token-with-enough-length" },
     payload: {
       email: "owner2@example.com",
       password: "StrongPassword1!",
-      confirmPassword: "StrongPassword1!",
-      token: "test-setup-token-with-enough-length"
+      confirmPassword: "StrongPassword1!"
     }
   });
   assert.equal(secondAdmin.statusCode, 409);

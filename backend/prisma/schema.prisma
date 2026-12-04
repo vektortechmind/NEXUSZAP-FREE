@@ -395,6 +395,7 @@ model WebhookDispatchJob {
   @@unique([webhookId, dedupKey])
   @@index([webhookId, scheduledAt])
   @@index([status, scheduledAt])
+  @@index([status, createdAt])
   @@index([lockedAt])
   @@index([eventSlug, createdAt])
 }

@@ -23,6 +23,19 @@ import {
   deleteKnowledgeBinary,
   writeKnowledgeBinary,
 } from "../services/knowledge/fileStorage.service";
+import { assertInstanceAllowed, InstanceOutOfScopeError } from "../services/instances/instanceScope.service";
+
+function assertAccess(request: { user?: unknown }, instanceId: unknown) {
+  try {
+    assertInstanceAllowed(request.user as { role?: unknown } | undefined, instanceId);
+    return null;
+  } catch (err) {
+    if (err instanceof InstanceOutOfScopeError) {
+      return { error: "Arquivo ou instância não encontrado." };
+    }
+    throw err;
+  }
+}
 
 async function extractKnowledgeText(
   fastify: FastifyInstance,
@@ -59,6 +72,8 @@ export async function filesRoutes(fastify: FastifyInstance) {
     if (!file) {
       return reply.status(404).send({ error: "Arquivo não encontrado." });
     }
+    const denied = assertAccess(request as { user?: unknown }, file.instanceId);
+    if (denied) return reply.status(404).send(denied);
 
     const headers = buildSafeDownloadHeaders(file.filename, file.mimetype);
     for (const [key, value] of Object.entries(headers)) reply.header(key, value);
@@ -68,6 +83,12 @@ export async function filesRoutes(fastify: FastifyInstance) {
 
   fastify.get("/agent/:agentId", async (request, reply) => {
     const { agentId } = request.params as { agentId: string };
+    const owner = await getKnowledgeOwnerByAgent(agentId);
+    if (!owner) {
+      return reply.status(404).send({ error: "Agente não encontrado." });
+    }
+    const denied = assertAccess(request as { user?: unknown }, owner.instanceId);
+    if (denied) return reply.status(404).send(denied);
     const files = await listKnowledgeFilesByAgent(agentId, "WHATSAPP");
     if (!files) {
       return reply.status(404).send({ error: "Agente não encontrado." });
@@ -78,6 +99,8 @@ export async function filesRoutes(fastify: FastifyInstance) {
 
   fastify.get("/:instanceId", async (request, reply) => {
     const { instanceId } = request.params as { instanceId: string };
+    const denied = assertAccess(request as { user?: unknown }, instanceId);
+    if (denied) return reply.status(404).send(denied);
     const files = await listKnowledgeFilesByInstance(instanceId, "WHATSAPP");
     if (!files) {
       return reply.status(404).send({ error: "Instância não encontrada." });
@@ -97,6 +120,8 @@ export async function filesRoutes(fastify: FastifyInstance) {
       if (!owner) {
         return reply.status(404).send({ error: "Agente não encontrado." });
       }
+      const denied = assertAccess(request as { user?: unknown }, owner.instanceId);
+      if (denied) return reply.status(404).send(denied);
 
       const parts = request.parts();
       let savedFile = null;
@@ -258,6 +283,8 @@ export async function filesRoutes(fastify: FastifyInstance) {
       const { fileId } = request.params as { fileId: string };
       const file = await prisma.file.findUnique({ where: { id: fileId } });
       if (file && file.channel === "WHATSAPP") {
+        const denied = assertAccess(request as { user?: unknown }, file.instanceId);
+        if (denied) return reply.status(404).send(denied);
         await deleteKnowledgeBinary((file as any).storagePath);
         await prisma.file.delete({ where: { id: fileId } });
       }

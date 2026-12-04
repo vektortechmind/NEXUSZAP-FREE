@@ -413,28 +413,54 @@ ensure_env() {
 
   mkdir -p backend
 
-  local jwt_secret encryption_key admin_password
+  local jwt_secret encryption_key admin_password setup_token db_password
   jwt_secret="$(random_key)"
   encryption_key="$(random_key)"
   admin_password="$(random_password)"
+  setup_token="$(node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))")"
+  db_password="$(node -e "console.log(require('crypto').randomBytes(24).toString('hex'))")"
+
+  compose_env_set POSTGRES_USER "nexus"
+  compose_env_set POSTGRES_PASSWORD "$db_password"
+  compose_env_set POSTGRES_DB "nexus_chatbot_db"
 
   cat > backend/.env <<EOF
 NODE_ENV="production"
-DATABASE_URL="postgresql://nexus:nexus_secret@localhost:5432/nexus_chatbot_db?schema=public"
+DATABASE_URL="postgresql://nexus:${db_password}@localhost:5432/nexus_chatbot_db?schema=public"
 PORT=3000
 JWT_SECRET="$jwt_secret"
 ENCRYPTION_KEY="$encryption_key"
 ADMIN_EMAIL="admin@nexuszap.com"
 ADMIN_PASSWORD="$admin_password"
+ADMIN_SETUP_REQUIRED="true"
+SETUP_TOKEN="$setup_token"
+SETUP_COMPLETED="false"
 CORS_ORIGINS="http://localhost,http://localhost:5173,http://localhost:4173"
+LOG_RETENTION_DAYS="30"
 GITHUB_REPO="vektortechmind/NEXUSZAP-FREE"
 EOF
 
   chmod 600 backend/.env
 
   echo "backend/.env criado automaticamente."
-  echo "Login inicial: admin@nexuszap.com"
-  echo "Senha inicial: $admin_password"
+  echo "Defina o primeiro administrador em /criar-admin usando o SETUP_TOKEN do backend/.env."
+  echo "A senha do admin fica como hash scrypt (nunca em texto puro)."
+}
+
+ensure_compose_db_env() {
+  local current
+  current="$(grep -E '^POSTGRES_PASSWORD=' .env 2>/dev/null | head -n1 | cut -d= -f2- || true)"
+  if [[ -n "$current" ]]; then
+    export POSTGRES_PASSWORD="$current"
+    return 0
+  fi
+
+  compose_env_set POSTGRES_USER "nexus"
+  compose_env_set POSTGRES_PASSWORD "nexus_secret"
+  compose_env_set POSTGRES_DB "nexus_chatbot_db"
+  echo "AVISO: POSTGRES_PASSWORD definido com a senha legada do volume existente."
+  echo "Para trocar: docker compose exec postgres psql -U nexus -d nexus_chatbot_db -c \"ALTER USER nexus WITH PASSWORD 'NOVA_SENHA';\""
+  echo "Depois atualize POSTGRES_PASSWORD no .env do projeto e rode docker compose up -d."
 }
 
 load_env() {
@@ -561,6 +587,7 @@ require node "Instale Node.js 18+ antes de atualizar."
 require npm "Instale npm antes de atualizar."
 
 ensure_env
+ensure_compose_db_env
 
 if [[ ! -d .git ]]; then
   echo "ERRO: esta pasta nao e um clone Git." >&2

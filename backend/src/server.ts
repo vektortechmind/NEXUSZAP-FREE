@@ -28,15 +28,24 @@ import { startChatMediaCleanupJob } from "./services/chat.mediaStorage";
 import { scheduledDispatchWorker } from "./services/scheduled-dispatch.worker";
 import { webhookDispatchWorker } from "./services/integrations/webhookDispatch.worker";
 import { integrationDispatchRetryWorker } from "./services/integrations/integrationDispatchRetry.service";
+import { startRetentionJob } from "./services/integrations/retention.service";
+import { migratePlaintextAdminPassword } from "./services/adminPassword.service";
 import { InstanceManager } from "./whatsapp/InstanceManager";
 import { TelegramBotManager } from "./telegram/TelegramBotManager";
-import { buildAllowedOrigins, createOriginGuard, isCorsOriginAllowedForRequest, verifyCsrf } from "./security/middlewares";
+import { buildAllowedOrigins, createOriginGuard, isCorsOriginAllowedForRequest, verifyCsrf, verifyJwt } from "./security/middlewares";
+import { trustImmediateInternalProxy } from "./security/proxyTrust";
 import { safeLogError } from "./utils/redaction";
 import { globalMemoryManager } from "./utils/ai/memoryManager";
 
 export async function buildServer() {
   const fastify = Fastify({
     logger: env.NODE_ENV === "production" ? true : { level: "info" },
+    /**
+     * Nao use `true` nem o formato numerico (hop count): permitem spoofing de
+     * X-Forwarded-* (CVE-2026-16732). A funcao valida o endereco do peer imediato
+     * e so confia quando ele e o proxy interno (Nginx do frontend no Docker).
+     */
+    trustProxy: trustImmediateInternalProxy,
   });
 
   await fastify.register(helmet, {
@@ -51,7 +60,8 @@ export async function buildServer() {
         const trimmed = origin.trim();
         return trimmed ? [trimmed] : [];
       }) ?? [];
-  const corsOrigins = [...defaultOrigins, ...extraOrigins];
+  // Origens locais de desenvolvimento nao valem em producao (o painel e same-origin via Nginx).
+  const corsOrigins = env.NODE_ENV === "production" ? extraOrigins : [...defaultOrigins, ...extraOrigins];
 
   const allowedOrigins = buildAllowedOrigins(corsOrigins, env.NODE_ENV);
 
@@ -97,7 +107,13 @@ export async function buildServer() {
     return { pong: true };
   });
 
+  /** Health publico: nao expoe topologia, IDs de instancia nem estado de runtime. */
   fastify.get("/api/health", { config: { rateLimit: false } }, async () => {
+    return { ok: true, ts: Date.now() };
+  });
+
+  /** Diagnostico detalhado somente para sessao autenticada. */
+  fastify.get("/api/health/diagnostics", { preValidation: [verifyJwt] }, async () => {
     return {
       ok: true,
       ts: Date.now(),
@@ -124,12 +140,14 @@ export async function buildServer() {
 
   const chatSocketServer = createChatSocketServer(fastify, { allowedOrigins, environment: env.NODE_ENV });
   const chatMediaCleanupTimer = startChatMediaCleanupJob();
+  const retentionTimer = startRetentionJob(fastify.log);
   scheduledDispatchWorker.start();
   webhookDispatchWorker.start();
   integrationDispatchRetryWorker.start();
   fastify.addHook("onClose", async () => {
     chatRealtime.setEmitter(null);
     clearInterval(chatMediaCleanupTimer);
+    clearInterval(retentionTimer);
     scheduledDispatchWorker.stop();
     webhookDispatchWorker.stop();
     integrationDispatchRetryWorker.stop();
@@ -143,6 +161,9 @@ async function bootstrap() {
   const fastify = await buildServer();
 
   try {
+    // Migra ADMIN_PASSWORD em texto puro para hash antes de aceitar login.
+    await migratePlaintextAdminPassword(fastify.log);
+
     await fastify.ready();
     if (env.NODE_ENV !== "production") {
       console.log("DEBUG: Fastify pronto (ready).");

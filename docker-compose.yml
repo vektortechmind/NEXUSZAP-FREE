@@ -3,14 +3,16 @@ services:
     image: postgres:16-alpine
     container_name: nexus-postgres
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - pgdata:/var/lib/postgresql/data
     environment:
-      POSTGRES_USER: nexus
-      POSTGRES_PASSWORD: nexus_secret
-      POSTGRES_DB: nexus_chatbot_db
+      POSTGRES_USER: ${POSTGRES_USER:?defina POSTGRES_USER no .env do projeto}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env do projeto (mesma senha do volume atual)}
+      POSTGRES_DB: ${POSTGRES_DB:?defina POSTGRES_DB no .env do projeto}
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U nexus -d nexus_chatbot_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?} -d ${POSTGRES_DB:?}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -21,6 +23,10 @@ services:
     restart: unless-stopped
     env_file:
       - ./backend/.env
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     volumes:
       # Setup persists domains and the initial administrator in this file.
       - ./backend/.env:/app/.env
@@ -30,7 +36,7 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://nexus:nexus_secret@postgres:5432/nexus_chatbot_db?schema=public
+      DATABASE_URL: postgresql://${POSTGRES_USER:?}:${POSTGRES_PASSWORD:?}@postgres:5432/${POSTGRES_DB:?}?schema=public
       PORT: 3000
       GITHUB_REPO: vektortechmind/NEXUSZAP-FREE
       CHAT_MEDIA_STORAGE_ROOT: /app/storage/chat-media
@@ -47,6 +53,8 @@ services:
     build: ./frontend
     container_name: nexus-frontend
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       backend:
         condition: service_healthy

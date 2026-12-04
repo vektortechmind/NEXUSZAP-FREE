@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { isAxiosError } from "axios";
 import { ArrowRight, CheckCircle2, Globe2, KeyRound, ServerCog } from "lucide-react";
-import { useLocation } from "react-router-dom";
 import { api } from "../lib/axios";
+import { buildSetupTokenHeaders, readSetupToken, stripSetupTokenFromAddressBar } from "../features/setup/setupToken";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { InlineAlert } from "../components/ui/InlineAlert";
@@ -20,10 +20,12 @@ function normalizeDomainInput(value: string): string {
 }
 
 export function DockerSetup() {
-  const { search } = useLocation();
   const { checking, error: statusError } = useSetupRouteGuard();
-  const params = useMemo(() => new URLSearchParams(search), [search]);
-  const token = params.get("token") ?? "";
+  // Token vem do link de instalacao, fica em sessionStorage e sai da barra de endereco.
+  const [token] = useState(() => readSetupToken());
+  useEffect(() => {
+    stripSetupTokenFromAddressBar();
+  }, []);
   const [apiDomain, setApiDomain] = useState("");
   const [panelDomain, setPanelDomain] = useState("");
   const [nextUrl, setNextUrl] = useState("");
@@ -38,9 +40,8 @@ export function DockerSetup() {
     try {
       const res = await api.post<{ nextUrl: string }>("/setup/docker", {
         apiDomain: normalizeDomainInput(apiDomain),
-        panelDomain: normalizeDomainInput(panelDomain),
-        token
-      });
+        panelDomain: normalizeDomainInput(panelDomain)
+      }, { headers: buildSetupTokenHeaders(token) });
       setNextUrl(res.data.nextUrl);
     } catch (err) {
       setError(apiError(err, "Não foi possível salvar a configuração."));

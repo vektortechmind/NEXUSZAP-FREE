@@ -94,7 +94,9 @@ export function createChatSocketServer(fastify: FastifyInstance, deps: ChatSocke
 
     try {
       const jwtVerifier = (fastify as FastifyInstance & { jwt: { verify<T>(token: string): Promise<T> } }).jwt;
-      const payload = await jwtVerifier.verify<JwtPayloadWithInstances>(token);
+      const payload = await jwtVerifier.verify<JwtPayloadWithInstances & { sv?: unknown }>(token);
+      const { isSessionVersionCurrent } = await import("./session.service");
+      if (!isSessionVersionCurrent(payload.sv)) return next(new Error("Session expired"));
       const instances = await instanceResolver(payload);
       if (instances.length === 0) return next(new Error("No instances available"));
       socket.data.user = payload;

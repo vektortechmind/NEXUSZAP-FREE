@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { isAxiosError } from "axios";
 import { CheckCircle2, KeyRound, Lock, Mail, ShieldCheck, UserPlus } from "lucide-react";
-import { useLocation } from "react-router-dom";
 import { api } from "../lib/axios";
+import { buildSetupTokenHeaders, readSetupToken, stripSetupTokenFromAddressBar } from "../features/setup/setupToken";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { InlineAlert } from "../components/ui/InlineAlert";
@@ -15,10 +15,12 @@ function apiError(err: unknown): string {
 }
 
 export function CreateAdmin() {
-  const { search } = useLocation();
   const { checking, error: statusError } = useSetupRouteGuard();
-  const params = useMemo(() => new URLSearchParams(search), [search]);
-  const token = params.get("token") ?? "";
+  // Token vem do link de instalacao, fica em sessionStorage e sai da barra de endereco.
+  const [token] = useState(() => readSetupToken());
+  useEffect(() => {
+    stripSetupTokenFromAddressBar();
+  }, []);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -31,7 +33,11 @@ export function CreateAdmin() {
     setLoading(true);
     setError("");
     try {
-      await api.post("/setup/admin", { email, password, confirmPassword, token });
+      await api.post(
+        "/setup/admin",
+        { email, password, confirmPassword },
+        { headers: buildSetupTokenHeaders(token) }
+      );
       setDone(true);
     } catch (err) {
       setError(apiError(err));

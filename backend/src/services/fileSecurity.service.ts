@@ -63,7 +63,9 @@ export function sanitizeFilename(filename: string): string {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 140);
-  return cleaned || "arquivo";
+  // Nomes que normalizam para o diretorio atual/pai sao recusados (defesa em profundidade).
+  if (!cleaned || cleaned === "." || cleaned === ".." || /^[.\s]+$/.test(cleaned)) return "arquivo";
+  return cleaned;
 }
 
 export function getExpectedMimeFromFilename(filename: string): AllowedMime | null {

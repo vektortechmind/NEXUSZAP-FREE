@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { isAxiosError } from "axios";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { api } from "../../lib/axios";
 
 type SetupStatusResponse = {
@@ -16,15 +16,11 @@ type SetupRouteGuardState = {
 };
 
 type SetupRouteGuardSnapshot = {
-  lastCheckedSearch: string;
   error: string;
 };
 
-function buildStatusUrl(search: string): string {
-  const token = new URLSearchParams(search).get("token");
-  if (!token) return "/setup/status";
-  return `/setup/status?token=${encodeURIComponent(token)}`;
-}
+/** Sem token na URL: a API nao valida palpite de token, so devolve o estado do setup. */
+const SETUP_STATUS_URL = "/setup/status";
 
 function isSetupStillOpen(status: SetupStatusResponse): boolean {
   if (typeof status.setupOpen === "boolean") {
@@ -42,7 +38,6 @@ function setupStatusError(error: unknown): string {
 
 export function useSetupRouteGuard(): SetupRouteGuardState {
   const navigate = useNavigate();
-  const { search } = useLocation();
   const [snapshot, setSnapshot] = useState<SetupRouteGuardSnapshot | null>(null);
 
   useEffect(() => {
@@ -50,7 +45,7 @@ export function useSetupRouteGuard(): SetupRouteGuardState {
 
     const verifySetup = async () => {
       try {
-        const response = await api.get<SetupStatusResponse>(buildStatusUrl(search));
+        const response = await api.get<SetupStatusResponse>(SETUP_STATUS_URL);
         if (!active) return;
 
         if (!isSetupStillOpen(response.data)) {
@@ -58,10 +53,10 @@ export function useSetupRouteGuard(): SetupRouteGuardState {
           return;
         }
 
-        setSnapshot({ lastCheckedSearch: search, error: "" });
+        setSnapshot({ error: "" });
       } catch (error) {
         if (!active) return;
-        setSnapshot({ lastCheckedSearch: search, error: setupStatusError(error) });
+        setSnapshot({ error: setupStatusError(error) });
       }
     };
 
@@ -70,10 +65,10 @@ export function useSetupRouteGuard(): SetupRouteGuardState {
     return () => {
       active = false;
     };
-  }, [navigate, search]);
+  }, [navigate]);
 
   return {
-    checking: snapshot === null || snapshot.lastCheckedSearch !== search,
-    error: snapshot?.lastCheckedSearch === search ? snapshot.error : "",
+    checking: snapshot === null,
+    error: snapshot?.error ?? "",
   };
 }

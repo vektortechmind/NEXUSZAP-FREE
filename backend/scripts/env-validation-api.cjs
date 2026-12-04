@@ -53,6 +53,26 @@ const validProductionEnv = {
   );
 }
 
+{
+  // O setup grava o hash entre aspas com `$` escapado (`\$`) para o arquivo continuar
+  // seguro quando lido por shell (`set -a; . .env`). O dotenv nao desescapa, entao a
+  // validacao central precisa aceitar o valor exatamente como sai do arquivo.
+  const scryptHash = ["scrypt", "32768", "8", "3", "c2FsdHNhbHQ=", "aGFzaA=="].join("$");
+  const escapedHash = scryptHash.replace(/\$/g, "\\$");
+
+  assert.equal(
+    parseRuntimeEnv({ ...validProductionEnv, ADMIN_PASSWORD: undefined, ADMIN_PASSWORD_HASH: escapedHash }).ADMIN_PASSWORD_HASH,
+    scryptHash,
+    "hash scrypt gravado com $ escapado deve ser desescapado antes da validacao",
+  );
+
+  assert.equal(
+    parseRuntimeEnv({ ...validProductionEnv, ADMIN_PASSWORD_HASH: scryptHash }).ADMIN_PASSWORD_HASH,
+    scryptHash,
+    "hash scrypt sem escape continua aceito",
+  );
+}
+
 assert.ok(DIRECT_ENV_READ_JUSTIFICATIONS.setupService);
 assert.ok(DIRECT_ENV_READ_JUSTIFICATIONS.updateServicePaths);
 assert.ok(DIRECT_ENV_READ_JUSTIFICATIONS.scripts);

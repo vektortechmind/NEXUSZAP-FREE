@@ -12,7 +12,9 @@ test("setup pages use the setup status guard and redirect closed installs to log
 
   assert.match(dockerSetupSource, /useSetupRouteGuard\(\)/);
   assert.match(createAdminSource, /useSetupRouteGuard\(\)/);
-  assert.match(guardSource, /api\.get<SetupStatusResponse>\(buildStatusUrl\(search\)\)/);
+  // O token de setup nunca vai na URL: status e consultado sem query string.
+  assert.match(guardSource, /api\.get<SetupStatusResponse>\(SETUP_STATUS_URL\)/);
+  assert.doesNotMatch(guardSource, /\?token=/);
   assert.match(guardSource, /navigate\("\/login", \{ replace: true \}\)/);
   assert.match(guardSource, /setupOpen/);
   assert.match(guardSource, /setupCompleted/);

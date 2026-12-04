@@ -6,6 +6,8 @@ process.env.JWT_SECRET = process.env.JWT_SECRET || "test-secret-with-more-than-3
 process.env.ADMIN_EMAIL = process.env.ADMIN_EMAIL || "admin@example.com";
 process.env.ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "local-test-password";
 process.env.PORT = process.env.PORT || "0";
+// O boot migra ADMIN_PASSWORD para hash e remove o texto puro do ambiente.
+const initialAdminPassword = process.env.ADMIN_PASSWORD;
 
 require("ts-node/register");
 
@@ -33,7 +35,7 @@ function getCookieValue(setCookie, name) {
   return String(found).split(";")[0].slice(name.length + 1);
 }
 
-async function login(app, email = process.env.ADMIN_EMAIL, password = process.env.ADMIN_PASSWORD) {
+async function login(app, email = process.env.ADMIN_EMAIL, password = initialAdminPassword) {
   return app.inject({
     method: "POST",
     url: "/api/auth/login",
@@ -73,7 +75,7 @@ async function login(app, email = process.env.ADMIN_EMAIL, password = process.en
     });
     assert.equal(validLogout.statusCode, 200, validLogout.body);
 
-    const unchangedPassword = process.env.ADMIN_PASSWORD;
+    const unchangedPassword = initialAdminPassword;
     const noSessionChange = await app.inject({
       method: "POST",
       url: "/api/auth/change-password",
@@ -83,8 +85,9 @@ async function login(app, email = process.env.ADMIN_EMAIL, password = process.en
         confirmPassword: "ChangedPassword1!"
       }
     });
-    assert.equal(noSessionChange.statusCode, 401, noSessionChange.body);
-    assert.equal(process.env.ADMIN_PASSWORD, unchangedPassword, "rota sem sessao nao deve alterar senha");
+    // Sem cookie nao ha CSRF valido: o hook global de CSRF responde 403 antes da sessao.
+    assert.ok([401, 403].includes(noSessionChange.statusCode), noSessionChange.body);
+    assert.ok(fs.readFileSync(process.env.NEXUS_ENV_FILE, "utf8").includes('ADMIN_PASSWORD_HASH="scrypt'), "rota sem sessao nao deve alterar a senha");
 
     const passwordLogin = await login(app);
     assert.equal(passwordLogin.statusCode, 200, passwordLogin.body);
@@ -103,7 +106,7 @@ async function login(app, email = process.env.ADMIN_EMAIL, password = process.en
       }
     });
     assert.equal(missingCsrfChange.statusCode, 403, missingCsrfChange.body);
-    assert.equal(process.env.ADMIN_PASSWORD, unchangedPassword, "rota sem CSRF nao deve alterar senha");
+    assert.ok(fs.readFileSync(process.env.NEXUS_ENV_FILE, "utf8").includes('ADMIN_PASSWORD_HASH="scrypt'), "rota sem CSRF nao deve alterar a senha");
 
     const wrongCurrentChange = await app.inject({
       method: "POST",
@@ -165,11 +168,21 @@ async function login(app, email = process.env.ADMIN_EMAIL, password = process.en
       }
     });
     assert.equal(validChange.statusCode, 200, validChange.body);
-    assert.equal(process.env.ADMIN_PASSWORD, changedPassword, "troca valida deve atualizar ADMIN_PASSWORD em runtime");
-    assert.match(fs.readFileSync(process.env.NEXUS_ENV_FILE, "utf8"), /ADMIN_PASSWORD="ChangedPassword1!"/, "troca valida deve persistir no env temporario");
+    assert.ok(String(process.env.ADMIN_PASSWORD_HASH).startsWith("scrypt$"), "troca valida deve atualizar ADMIN_PASSWORD_HASH em runtime");
+    assert.ok(!process.env.ADMIN_PASSWORD, "troca valida nao deve manter senha em texto puro");
+    const envAfterChange = fs.readFileSync(process.env.NEXUS_ENV_FILE, "utf8");
+    assert.ok(envAfterChange.includes('ADMIN_PASSWORD_HASH="scrypt'), "troca valida deve persistir o hash no env temporario");
+    assert.ok(!/^ADMIN_PASSWORD=/m.test(envAfterChange), "env temporario nao deve conter senha em texto puro");
     const clearedCookies = validChange.headers["set-cookie"];
     assert.ok(String(clearedCookies).includes("token="), "troca valida deve limpar cookie de sessao");
     assert.ok(String(clearedCookies).includes("csrfToken="), "troca valida deve limpar cookie CSRF");
+
+    const afterLogoutSession = await app.inject({
+      method: "GET",
+      url: "/api/auth/me",
+      headers: { cookie: cookies }
+    });
+    assert.equal(afterLogoutSession.statusCode, 401, "logout deve revogar o token emitido antes");
 
     const oldPasswordLogin = await login(app, process.env.ADMIN_EMAIL, unchangedPassword);
     assert.equal(oldPasswordLogin.statusCode, 401, oldPasswordLogin.body);

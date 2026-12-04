@@ -5,13 +5,24 @@ import type { IncomingHttpHeaders } from "node:http";
 const CSRF_COOKIE_NAME = "csrfToken";
 const CSRF_HEADER_NAME = "x-csrf-token";
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-const CSRF_EXEMPT_PATHS = new Set(["/api/auth/login", "/api/auth/change-password", "/api/setup/docker", "/api/setup/admin", "/api/integrations/events"]);
+/**
+ * Isencoes explicitas e minimas. `/api/auth/change-password` NAO entra aqui: e rota
+ * mutante e sensivel, protegida por CSRF como qualquer outra.
+ * - login: ainda nao existe sessao/cookie CSRF para comparar.
+ * - setup: protegido por SETUP_TOKEN (header) e disponivel so antes do primeiro admin.
+ * - webhooks e integrations: chamadores externos nao enviam cookie de sessao.
+ */
+const CSRF_EXEMPT_PATHS = new Set([
+  "/api/auth/login",
+  "/api/setup/docker",
+  "/api/setup/admin",
+  "/api/integrations/events"
+]);
 const ORIGIN_GUARD_EXEMPT_PATHS = new Set(["/api/integrations/events"]);
 const WEBHOOK_PUBLIC_PATH_PREFIX = "/api/webhooks/";
 
 export const csrfCookieName = CSRF_COOKIE_NAME;
 export const csrfHeaderName = CSRF_HEADER_NAME;
-
 export function generateCsrfToken(): string {
   return randomBytes(32).toString("base64url");
 }
@@ -168,10 +179,27 @@ export async function verifyCsrfStrict(request: FastifyRequest, reply: FastifyRe
   }
 }
 
+/**
+ * Verificacao estrita de sessao: JWT valido E `sv` (sessionVersion) igual ao atual.
+ * Sem isso, um token vazado continuaria valido para sempre (login, logout e troca de
+ * senha sao os unicos eventos que incrementam a versao).
+ */
 export async function verifyJwt(request: FastifyRequest, reply: FastifyReply) {
+  const jwtRequest = request as FastifyRequest & { jwtVerify: (options: { onlyCookie: boolean }) => Promise<void> };
   try {
-    await (request as FastifyRequest & { jwtVerify: (options: { onlyCookie: boolean }) => Promise<void> }).jwtVerify({ onlyCookie: true });
-  } catch (err) {
+    await jwtRequest.jwtVerify({ onlyCookie: true });
+  } catch {
     return reply.status(401).send({ error: "Sessão inválida ou não autorizada" });
+  }
+
+  const payload = (request as FastifyRequest & { user?: { sv?: unknown } }).user;
+  const { isSessionVersionCurrent } = await import("../services/session.service");
+  if (!isSessionVersionCurrent(payload?.sv)) {
+    const cookieReply = reply as FastifyReply & {
+      clearCookie: (name: string, options: { path: string }) => unknown;
+    };
+    cookieReply.clearCookie("token", { path: "/" });
+    cookieReply.clearCookie(CSRF_COOKIE_NAME, { path: "/" });
+    return reply.status(401).send({ error: "Sessão expirada. Entre novamente." });
   }
 }
