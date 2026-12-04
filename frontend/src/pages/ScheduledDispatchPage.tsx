@@ -64,8 +64,8 @@ type UploadMediaResponse = { mediaId: string; fileName: string; mimeType: string
 type ClearHistoryResponse = { deleted: number };
 type TemplateMutationResponse = { template: ScheduledDispatchTemplate };
 
-const selectClassName = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm transition-colors duration-200 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/25 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/25";
-const textareaClassName = `${selectClassName} min-h-32 resize-y`;
+const selectClassName = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 sm:py-2 shadow-sm transition-colors duration-200 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/25 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/25";
+const textareaClassName = `${selectClassName} min-h-28 resize-y`;
 
 export function ScheduledDispatchPage() {
   const { addToast } = useToast();
@@ -412,7 +412,7 @@ export function ScheduledDispatchPage() {
   };
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-3">
       <PageHeader
         eyebrow="Operacao"
         title="Disparos agendados"
@@ -425,10 +425,10 @@ export function ScheduledDispatchPage() {
         <>
           <ScheduledDispatchStepper steps={steps} activeStep={activeStep} onStepChange={goToStep} />
 
-          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-            <div className="min-w-0 space-y-4">
+          <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="min-w-0 space-y-3">
               {activeStep === 1 ? (
-                <Panel className="p-4 sm:p-5">
+                <Panel className="p-3 sm:p-4">
                   <ScheduledDispatchDestination
                     draft={draft}
                     setDraft={setDraft}
@@ -457,11 +457,11 @@ export function ScheduledDispatchPage() {
               ) : null}
 
               {activeStep === 2 ? (
-                <Panel className="p-4 sm:p-5">
-                  <div className="space-y-4">
+                <Panel className="p-3 sm:p-4">
+                  <div className="space-y-3">
                     <div>
-                      <h2 className="text-lg font-semibold text-slate-950 dark:text-slate-50">Conteudo</h2>
-                      <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Defina mensagem, midia e botoes.</p>
+                      <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">Conteudo</h2>
+                      <p className="mt-0.5 text-[13px] leading-snug text-slate-600 dark:text-slate-400">Defina mensagem, midia e botoes.</p>
                     </div>
 
                     <ScheduledDispatchTemplates
@@ -501,18 +501,15 @@ export function ScheduledDispatchPage() {
               ) : null}
 
               {activeStep === 3 ? (
-                <Panel className="p-4 sm:p-5">
-                  <div className="space-y-5">
+                <Panel className="p-3 sm:p-4">
+                  <div className="space-y-3">
                     <div>
-                      <h2 className="text-lg font-semibold text-slate-950 dark:text-slate-50">Ritmo e agendamento</h2>
-                      <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Configure intervalo entre destinos, pausas automaticas e quando enviar.</p>
+                      <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">Ritmo e agendamento</h2>
+                      <p className="mt-0.5 text-[13px] leading-snug text-slate-600 dark:text-slate-400">Configure intervalo entre destinos, pausas automaticas e quando enviar.</p>
                     </div>
 
-                    <div className="space-y-3">
-                      <div>
-                        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Quando enviar</h3>
-                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Envie agora ou escolha data e hora.</p>
-                      </div>
+                    <div className="space-y-2">
+                      <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Quando enviar</h3>
                       <ScheduledDispatchSchedule
                         draft={draft}
                         setDraft={setDraft}
@@ -522,25 +519,25 @@ export function ScheduledDispatchPage() {
                       />
                     </div>
 
-                    <ScheduledDispatchRhythm draft={draft} setDraft={setDraft} validation={validation} preview={rhythmPreview} delayLabel={activeDelayLabel} formatDateTime={formatScheduledDispatchDateTime} />
+                    <ScheduledDispatchRhythm draft={draft} setDraft={setDraft} validation={validation} />
                   </div>
                 </Panel>
               ) : null}
 
               {activeStep === 4 ? (
-                <Panel className="p-4 sm:p-5">
-                  <div className="space-y-4">
+                <Panel className="p-3 sm:p-4">
+                  <div className="space-y-3">
                     <div>
-                      <h2 className="text-lg font-semibold text-slate-950 dark:text-slate-50">Revisao</h2>
-                      <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Confira cada etapa antes de confirmar o envio no resumo.</p>
+                      <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">Revisao</h2>
+                      <p className="mt-0.5 text-[13px] leading-snug text-slate-600 dark:text-slate-400">Confira cada etapa antes de confirmar o envio no resumo.</p>
                     </div>
                     <ul className="divide-y divide-slate-200 dark:divide-slate-800">
                       {steps.map((step) => (
-                        <li key={step.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                        <li key={step.id} className="flex items-center gap-3 py-2 first:pt-0 last:pb-0">
                           {step.complete ? (
-                            <CheckCircle2 size={20} className="shrink-0 text-emerald-600 dark:text-emerald-400" aria-label="Etapa completa" />
+                            <CheckCircle2 size={18} className="shrink-0 text-emerald-600 dark:text-emerald-400" aria-label="Etapa completa" />
                           ) : (
-                            <Circle size={20} className="shrink-0 text-slate-300 dark:text-slate-600" aria-label="Etapa pendente" />
+                            <Circle size={18} className="shrink-0 text-slate-300 dark:text-slate-600" aria-label="Etapa pendente" />
                           )}
                           <span className="min-w-0 flex-1">
                             <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -569,22 +566,22 @@ export function ScheduledDispatchPage() {
                   <span aria-hidden="true" />
                 )}
                 {activeStep < 4 ? (
-                  <Button onClick={() => goToStep((activeStep + 1) as ScheduledDispatchStepId)}>
+                  <Button variant="secondary" onClick={() => goToStep((activeStep + 1) as ScheduledDispatchStepId)}>
                     {stepNavLabels[activeStep]}
                   </Button>
                 ) : (
-                  <p className="text-sm text-slate-500 dark:text-slate-400">
+                  <p className="text-[13px] text-slate-500 dark:text-slate-400">
                     Confirme o envio no resumo.
                   </p>
                 )}
               </div>
             </div>
 
-            <aside ref={summaryRef} aria-label="Resumo do disparo" className="min-w-0 xl:sticky xl:top-6">
-              <Panel className="p-4 sm:p-5">
-                <div className="mb-4">
-                  <h2 className="text-lg font-semibold text-slate-950 dark:text-slate-50">Revisao e envio</h2>
-                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            <aside ref={summaryRef} aria-label="Resumo do disparo" className="min-w-0 xl:sticky xl:top-4">
+              <Panel className="p-3 sm:p-4">
+                <div className="mb-3">
+                  <h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">Revisao e envio</h2>
+                  <p className="mt-0.5 text-[13px] leading-snug text-slate-600 dark:text-slate-400">
                     O resumo acompanha o preenchimento. Confira e confirme.
                   </p>
                 </div>
@@ -612,8 +609,8 @@ export function ScheduledDispatchPage() {
       ) : null}
 
       {activeView === "history" ? (
-        <Panel className="p-4 sm:p-5">
-          <div className="space-y-4">
+        <Panel className="p-3 sm:p-4">
+          <div className="space-y-3">
             <ScheduledDispatchHistoryHeader hasInstance={Boolean(draft.instanceId)} loading={loadingHistory} clearing={clearingHistory} onRefresh={() => { setHistoryPage(1); void loadHistory(draft.instanceId); }} onClear={() => void handleClearHistory()} />
 
             {historyError ? <InlineAlert tone="danger">{historyError}</InlineAlert> : null}

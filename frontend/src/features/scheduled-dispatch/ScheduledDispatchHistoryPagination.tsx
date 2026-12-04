@@ -12,7 +12,7 @@ export function ScheduledDispatchHistoryPagination({ currentPage, totalPages, to
   if (totalPages <= 1) return null;
 
   return (
-    <div className="flex flex-col gap-3 border-t border-slate-200 pt-3 text-sm text-slate-600 dark:border-slate-800 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-2 border-t border-slate-200 pt-2.5 text-[13px] text-slate-600 dark:border-slate-800 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
       <span>Pagina {currentPage} de {totalPages} · {totalItems} itens</span>
       <div className="flex items-center gap-2">
         <Button variant="secondary" onClick={onPreviousPage} disabled={currentPage === 1}>Anterior</Button>

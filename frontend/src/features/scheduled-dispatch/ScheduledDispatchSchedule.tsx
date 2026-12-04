@@ -1,6 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
 import { Button } from "../../components/ui/Button";
-import { InlineAlert } from "../../components/ui/InlineAlert";
 import type {
   ScheduledDispatchDeliveryMode,
   ScheduledDispatchDraft,
@@ -23,7 +22,7 @@ export function ScheduledDispatchSchedule({
   selectClassName,
 }: Props) {
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       <div className="grid gap-2 sm:grid-cols-2">
         {(["immediate", "scheduled"] as ScheduledDispatchDeliveryMode[]).map(
           (deliveryMode) => (
@@ -39,13 +38,13 @@ export function ScheduledDispatchSchedule({
         )}
       </div>
       {draft.deliveryMode === "immediate" ? (
-        <InlineAlert tone="info">
+        <p className="text-xs leading-snug text-slate-500 dark:text-slate-400">
           O job sera criado com timestamp atual para processamento imediato pelo worker.
-        </InlineAlert>
+        </p>
       ) : (
         <div>
           <label
-            className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300"
+            className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300"
             htmlFor="scheduled-dispatch-date"
           >
             Agendar para
@@ -60,7 +59,7 @@ export function ScheduledDispatchSchedule({
             }
           />
           {validation.scheduledAt ? (
-            <p className="mt-1.5 text-sm text-red-600 dark:text-red-400">
+            <p className="mt-1 text-xs text-red-600 dark:text-red-400">
               {validation.scheduledAt}
             </p>
           ) : null}

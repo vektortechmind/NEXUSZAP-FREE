@@ -29,12 +29,12 @@ export function ScheduledDispatchMedia({ draft, setDraft, validation, mediaInput
       {draft.mediaFileName ? <p className="text-xs text-slate-500 dark:text-slate-400">Arquivo atual: <span className="font-medium text-slate-700 dark:text-slate-200">{draft.mediaFileName}</span></p> : null}
       {validation.mediaUrl ? <p className="text-sm text-red-600 dark:text-red-400">{validation.mediaUrl}</p> : null}
     </div>
-    {mediaPreviewEnabled && draft.contentType === "image" ? <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/40"><img src={draft.mediaUrl} alt="Preview da imagem do disparo" className="max-h-56 w-full object-contain" /></div> : null}
-    {mediaPreviewEnabled && draft.contentType === "video" ? <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-2 dark:border-slate-800 dark:bg-slate-950/40"><video src={draft.mediaUrl} className="max-h-56 w-full rounded-lg" controls /></div> : null}
+    {mediaPreviewEnabled && draft.contentType === "image" ? <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/40"><img src={draft.mediaUrl} alt="Preview da imagem do disparo" className="max-h-48 w-full object-contain" /></div> : null}
+    {mediaPreviewEnabled && draft.contentType === "video" ? <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-2 dark:border-slate-800 dark:bg-slate-950/40"><video src={draft.mediaUrl} className="max-h-48 w-full rounded-lg" controls /></div> : null}
     <div>
-      <label className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300" htmlFor="scheduled-dispatch-body">{hasUploadedMedia ? "Legenda (opcional)" : "Mensagem"}</label>
+      <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-300" htmlFor="scheduled-dispatch-body">{hasUploadedMedia ? "Legenda (opcional)" : "Mensagem"}</label>
       <textarea id="scheduled-dispatch-body" className={textareaClassName} value={draft.body} onChange={(event) => setDraft((current) => ({ ...current, body: event.target.value }))} placeholder={hasUploadedMedia ? "Adicione uma legenda opcional para a midia" : "Escreva a mensagem do disparo"} />
-      {validation.body ? <p className="mt-1.5 text-sm text-red-600 dark:text-red-400">{validation.body}</p> : null}
+      {validation.body ? <p className="mt-1 text-xs text-red-600 dark:text-red-400">{validation.body}</p> : null}
     </div>
   </>;
 }

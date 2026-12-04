@@ -44,7 +44,7 @@ export function ScheduledDispatchSummary({
   const destinationLabel =
     draft.targetType === "number" ? "Numeros" : "Grupos";
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {selectedGroupCount > 0 ? (
         <InlineAlert tone="success" title="Grupos selecionados">
           {selectedGroupCount} grupo(s) vinculado(s) ao disparo atual.
@@ -56,7 +56,7 @@ export function ScheduledDispatchSummary({
         </InlineAlert>
       ) : null}
 
-      <dl className="space-y-2.5 text-sm">
+      <dl className="space-y-1.5 text-[13px] leading-snug">
         <div className="flex items-baseline justify-between gap-3">
           <dt className="text-slate-500 dark:text-slate-400">Instancia</dt>
           <dd className="min-w-0 text-right font-semibold text-slate-900 dark:text-slate-100">
@@ -119,7 +119,6 @@ export function ScheduledDispatchSummary({
       ) : null}
 
       <Button
-        size="lg"
         onClick={onSubmit}
         loading={saving}
         disabled={!validation.canSubmit || uploading}
