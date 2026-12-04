@@ -16,7 +16,7 @@ type ChatHeaderProps = {
 function Avatar({ conversation }: { conversation: ChatConversation }) {
   const name = getContactDisplayName(conversation);
   return (
-    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-200 text-sm font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-200 text-sm font-bold text-slate-700 ring-1 ring-slate-900/5 dark:bg-slate-800 dark:text-slate-200">
       {name.slice(0, 1).toUpperCase()}
     </div>
   );
@@ -45,7 +45,7 @@ export function ChatHeader({ conversation, instances, connectionState, isTyping,
   };
 
   return (
-    <header className="flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 py-3 dark:border-slate-800 dark:bg-slate-950">
+    <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 dark:border-slate-800 dark:bg-slate-950">
       {conversation ? (
         <div className="flex min-w-0 items-center gap-3">
           <button
@@ -58,9 +58,13 @@ export function ChatHeader({ conversation, instances, connectionState, isTyping,
           </button>
           <Avatar conversation={conversation} />
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-semibold text-slate-950 dark:text-slate-50">{getContactDisplayName(conversation)}</h2>
+            <h2 className="truncate text-[15px] font-semibold text-slate-950 dark:text-slate-50">{getContactDisplayName(conversation)}</h2>
             <p className="flex min-w-0 items-center gap-2 truncate text-xs text-slate-500 dark:text-slate-400">
-              <span className="truncate">{isTyping ? "digitando..." : `${instanceName} - ${conversation.jid}`}</span>
+              {isTyping ? (
+                <span className="truncate font-medium text-emerald-600 dark:text-emerald-400">digitando...</span>
+              ) : (
+                <span className="truncate">{`${instanceName} - ${conversation.jid}`}</span>
+              )}
               {conversation.aiPaused ? (
                 <span className="inline-flex shrink-0 items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/35 dark:text-amber-300">
                   Atendimento humano
@@ -91,7 +95,7 @@ export function ChatHeader({ conversation, instances, connectionState, isTyping,
           </button>
         ) : null}
         {menuOpen ? (
-          <div className="absolute right-0 top-11 z-40 min-w-56 rounded-md border border-slate-200 bg-white py-1 text-sm shadow-xl shadow-slate-900/15 dark:border-slate-700 dark:bg-slate-900">
+          <div className="absolute right-0 top-11 z-40 min-w-56 rounded-xl border border-slate-200 bg-white py-1 text-sm shadow-xl shadow-slate-900/15 ring-1 ring-slate-900/5 dark:border-slate-700 dark:bg-slate-900">
             {conversation && onToggleAiPaused ? (
               <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-left text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800" onClick={handleToggleAiPaused}>
                 {conversation.aiPaused ? <Bot size={15} aria-hidden="true" /> : <UserCheck size={15} aria-hidden="true" />}

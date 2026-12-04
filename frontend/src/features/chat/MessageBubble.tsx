@@ -212,9 +212,9 @@ export function MessageBubble({ message, quotedMessage, onReact, onOpenMenu, onO
 
   return (
     <div className={`flex ${fromMe ? "justify-end" : "justify-start"}`}>
-      <div className={`group/message-row flex max-w-[min(92%,44rem)] items-center gap-1 ${hasReaction ? "mb-3" : ""} ${fromMe ? "flex-row-reverse" : "flex-row"}`}>
+      <div className={`group/message-row flex max-w-[min(88%,36rem)] items-center gap-1 ${hasReaction ? "mb-3" : ""} ${fromMe ? "flex-row-reverse" : "flex-row"}`}>
         <div
-          className={`group relative w-fit max-w-full rounded-lg shadow-[0_1px_0_rgba(15,23,42,0.08)] ${bubblePadding} ${fromMe ? "bg-emerald-600 text-white dark:bg-emerald-500 dark:text-slate-950" : "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-100"}`}
+          className={`group relative w-fit max-w-full rounded-2xl shadow-sm ${fromMe ? "rounded-br-md bg-emerald-600 text-white dark:bg-emerald-500 dark:text-slate-950" : "rounded-bl-md bg-white text-slate-900 ring-1 ring-slate-900/5 dark:bg-slate-800 dark:text-slate-100 dark:ring-white/5"} ${bubblePadding}`}
           onContextMenu={(event) => {
             if (!onOpenMenu) return;
             event.preventDefault();

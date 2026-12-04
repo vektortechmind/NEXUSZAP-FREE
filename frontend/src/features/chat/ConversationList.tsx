@@ -41,17 +41,17 @@ function formatTime(value: string) {
 function Avatar({ conversation }: { conversation: ChatConversation }) {
   const name = getContactDisplayName(conversation);
   if (conversation.profilePicUrl) {
-    return <img src={conversation.profilePicUrl} alt="" className="h-11 w-11 rounded-full object-cover" />;
+    return <img src={conversation.profilePicUrl} alt="" className="h-11 w-11 rounded-full object-cover ring-1 ring-slate-900/10 dark:ring-white/10" />;
   }
   if (conversation.isGroup) {
     return (
-      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
+      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 ring-1 ring-emerald-600/10 dark:bg-emerald-900/50 dark:text-emerald-300">
         <Users size={20} aria-hidden="true" />
       </div>
     );
   }
   return (
-    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-200 text-sm font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-200 text-sm font-bold text-slate-700 ring-1 ring-slate-900/5 dark:bg-slate-800 dark:text-slate-200">
       {name.slice(0, 1).toUpperCase()}
     </div>
   );
@@ -76,7 +76,7 @@ export function ConversationList({
 }: ConversationListProps) {
   return (
     <aside className="flex h-full min-h-0 flex-col overflow-hidden border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
-      <div className="shrink-0 space-y-3 border-b border-slate-200 p-3 dark:border-slate-800">
+      <div className="shrink-0 space-y-2.5 border-b border-slate-200 p-3 dark:border-slate-800">
         <FilterDropdown instances={instances} value={selectedInstanceId} onChange={onInstanceChange} />
         <Input
           value={search}
@@ -109,7 +109,7 @@ export function ConversationList({
         {loading ? (
           <div className="space-y-3 p-3">
             {Array.from({ length: 5 }).map((_, index) => (
-              <div key={index} className="h-16 rounded-lg bg-slate-100 dark:bg-slate-900" />
+              <div key={index} className="h-20 rounded-xl bg-slate-100 dark:bg-slate-900" />
             ))}
           </div>
         ) : error ? (
@@ -123,21 +123,21 @@ export function ConversationList({
             return (
               <div
                 key={`${conversation.instanceId}:${conversation.jid}`}
-                className={`grid h-20 w-full grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-slate-100 px-3 text-left transition hover:bg-slate-50 focus-within:ring-2 focus-within:ring-emerald-500 dark:border-slate-900 dark:hover:bg-slate-900/70 ${active ? "bg-emerald-50/70 dark:bg-emerald-950/25" : ""}`}
+                className={`grid h-20 w-full grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-slate-100 px-3 text-left transition hover:bg-slate-100/80 focus-within:ring-2 focus-within:ring-inset focus-within:ring-emerald-500 dark:border-slate-900 dark:hover:bg-slate-900/70 ${active ? "bg-emerald-50 shadow-[inset_3px_0_0_#059669] dark:bg-emerald-950/30" : ""}`}
               >
                 <button type="button" onClick={() => onSelect(conversation)} className="contents text-left focus-visible:outline-none" aria-label={`Abrir conversa ${getContactDisplayName(conversation)}`}>
                   <Avatar conversation={conversation} />
                   <span className="min-w-0">
                     <span className="flex min-w-0 items-center gap-2">
-                      <span className="truncate text-sm font-semibold text-slate-950 dark:text-slate-50">{getContactDisplayName(conversation)}</span>
+                      <span className={`truncate text-sm ${conversation.unreadCount > 0 ? "font-bold" : "font-semibold"} text-slate-950 dark:text-slate-50`}>{getContactDisplayName(conversation)}</span>
                       {conversation.isGroup ? <Users size={14} className="shrink-0 text-emerald-600 dark:text-emerald-300" aria-label="Grupo" /> : null}
                       {selectedInstanceId === "all" ? <Badge variant="info" className="shrink-0">{instanceName}</Badge> : null}
                     </span>
-                    <span className="mt-1 block truncate text-xs text-slate-500 dark:text-slate-400">{getMessagePreview(conversation.lastMessage)}</span>
+                    <span className={`mt-1 block truncate text-xs ${conversation.unreadCount > 0 ? "font-medium text-slate-700 dark:text-slate-200" : "text-slate-500 dark:text-slate-400"}`}>{getMessagePreview(conversation.lastMessage)}</span>
                   </span>
                 </button>
                 <span className="flex h-14 flex-col items-end justify-between gap-1">
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{formatTime(conversation.lastMessageAt)}</span>
+                  <span className={`text-[11px] font-medium ${conversation.unreadCount > 0 ? "font-semibold text-emerald-600 dark:text-emerald-400" : "text-slate-500 dark:text-slate-400"}`}>{formatTime(conversation.lastMessageAt)}</span>
                   <span className="flex items-center justify-end gap-1">
                     {conversation.unreadCount > 0 ? (
                       <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1.5 text-[11px] font-bold leading-none text-white dark:bg-emerald-500 dark:text-emerald-950">

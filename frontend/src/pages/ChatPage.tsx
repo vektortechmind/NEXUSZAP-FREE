@@ -423,7 +423,7 @@ export function ChatPage() {
 
   return (
     <section className="h-[calc(100svh-3.5rem)] min-h-[38rem] overflow-hidden border-y border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
-      <div className="grid h-full min-h-0 md:grid-cols-[320px_minmax(0,1fr)]">
+      <div className="grid h-full min-h-0 md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[380px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)]">
         <div className={`${mobileThreadOpen ? "hidden" : "block"} h-full min-h-0 overflow-hidden md:block`}>
           <ConversationList
             conversations={visibleConversations}

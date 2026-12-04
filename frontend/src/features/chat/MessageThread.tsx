@@ -70,12 +70,12 @@ export function MessageThread({
 
   if (!conversation) {
     return (
-      <div className="flex min-h-0 flex-1 items-center justify-center bg-slate-50 p-6 text-center dark:bg-slate-950/60">
-        <div>
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-            <MessageCircle size={22} aria-hidden="true" />
+      <div className="flex min-h-0 flex-1 items-center justify-center bg-slate-100 p-6 text-center dark:bg-slate-900">
+        <div className="max-w-sm">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-white text-slate-500 shadow-sm ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700">
+            <MessageCircle size={24} aria-hidden="true" />
           </div>
-          <h2 className="mt-3 text-sm font-semibold text-slate-950 dark:text-slate-50">Nenhuma conversa aberta</h2>
+          <h2 className="mt-4 text-sm font-semibold text-slate-950 dark:text-slate-50">Nenhuma conversa aberta</h2>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Selecione um contato para acompanhar a thread.</p>
         </div>
       </div>
@@ -83,10 +83,10 @@ export function MessageThread({
   }
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col bg-slate-50 dark:bg-slate-950/60">
+    <div className="relative flex min-h-0 flex-1 flex-col bg-slate-100 dark:bg-slate-900">
       <div
         ref={scrollRef}
-        className="min-h-0 flex-1 overflow-y-auto px-3 py-4"
+        className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6"
         onScroll={(event) => {
           nearBottomRef.current = isNearBottom();
           setShowNewMessagesButton(!nearBottomRef.current);
@@ -95,6 +95,7 @@ export function MessageThread({
           }
         }}
       >
+        <div className="mx-auto w-full max-w-3xl">
         {hasMore ? (
           <div className="mb-4 flex justify-center">
             <Button variant="secondary" size="sm" onClick={onLoadMore} loading={loadingMore}>Carregar anteriores</Button>
@@ -103,7 +104,7 @@ export function MessageThread({
         {loading ? (
           <div className="space-y-3">
             {Array.from({ length: 6 }).map((_, index) => (
-              <div key={index} className={`h-12 rounded-lg bg-slate-200 dark:bg-slate-800 ${index % 2 ? "ml-auto w-2/3" : "w-1/2"}`} />
+              <div key={index} className={`h-12 rounded-xl bg-slate-200 dark:bg-slate-800 ${index % 2 ? "ml-auto w-2/3" : "w-1/2"}`} />
             ))}
           </div>
         ) : messages.length === 0 ? (
@@ -122,6 +123,7 @@ export function MessageThread({
             ))}
           </div>
         )}
+        </div>
       </div>
       {showNewMessagesButton ? (
         <button
